@@ -18,7 +18,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
-    revalidateTag("sanity-products");
+    // Next 16 two-arg signature: profile="max" = stale-while-revalidate
+    // (serves stale, fetches fresh in background on next visit — recommended
+    // for product catalogs per the Next 16 docs; single-arg is deprecated)
+    revalidateTag("sanity-products", "max");
     return NextResponse.json({ revalidated: true, timestamp: Date.now() });
   } catch (e) {
     return NextResponse.json(
