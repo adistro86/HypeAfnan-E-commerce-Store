@@ -54,19 +54,19 @@ public/images/products/*
 # Only 165 files / 2.28 MB — safe to commit, needed for Vercel deployment
 # public/images/categories/ is NOT ignored (fully local & independent from any CDN)
 
-# Large scraped product databases (re-generatable via scripts)
-app/data/products.json
-app/data/products_index.json
-app/data/products_local.json
+# ⚠️ CRITICAL: app/data/products.json, products_index.json, product_tags.json,
+# and tag_map.json are read from disk at RUNTIME on Vercel — they MUST stay
+# tracked in git. They were listed here before (ineffective, since already
+# tracked) — that was a landmine: anyone "cleaning up" per this list would
+# have broken production. Do NOT add them back.
 
-# Download progress checkpoint
+# Dev-only data (NOT read on Vercel — VERCEL env guard / script artifacts).
+# These were previously tracked; untracked in the hygiene PR. They stay on
+# local disks but no longer bloat every deploy by ~82 MB.
+app/data/products_local.json
+app/data/upload_checkpoint.json
 app/data/download_checkpoint.json
 
-# Category tag mapping (re-generatable)
-app/data/product_tags.json
-app/data/tag_map.json
-
-# Raw Szwego API scrape artifacts
-szwego_tags.json
+# Raw Szwego API scrape artifacts (regenerate via scripts if ever needed)
 szwego_api_sample.json
 
