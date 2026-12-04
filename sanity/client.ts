@@ -18,5 +18,8 @@ export async function getSanityProducts() {
   // No cache: 'no-store' — it opted entire routes out of ISR, forcing per-request
   // SSR for every page that touched Sanity (root cause of the Nov 2026 bandwidth
   // incident's uncached homepage). Page revalidate segments now control freshness.
-  return sanityClient.fetch(query, {})
+  // Tagged data cache (1h TTL + webhook purge via /api/revalidate): Sanity API is
+  // hit once per hour instead of on every request, and publishing in the Studio
+  // takes effect immediately via revalidateTag('sanity-products').
+  return sanityClient.fetch(query, {}, { next: { revalidate: 3600, tags: ['sanity-products'] } })
 }

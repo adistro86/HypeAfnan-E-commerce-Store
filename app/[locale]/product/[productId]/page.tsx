@@ -25,7 +25,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
       ? `*[_type == "product" && _id == $id][0]{ _id, searchCode, category, subCategory, "images": images[].asset->url }`
       : `*[_type == "product" && searchCode == $code][0]{ _id, searchCode, category, subCategory, "images": images[].asset->url }`;
     const params = sanityId ? { id: sanityId } : { code: productId };
-    const raw = await sanityClient.fetch(query, params);
+    const raw = await sanityClient.fetch(query, params, { next: { revalidate: 86400, tags: ['sanity-products'] } });
     if (raw) {
       product = {
         id: `sanity_${raw._id}`,
