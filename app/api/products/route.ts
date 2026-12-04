@@ -3,8 +3,13 @@ instead of waking up a serverless function and re-querying Sanity on every singl
 */
 
 import { NextRequest, NextResponse } from "next/server";
-//export const revalidate = 0; // force fresh reads - Aditya 24/11/2027
-export const revalidate = 600;
+// NOTE: no `revalidate` segment export here. This handler reads request search
+// params, so the segment config is inert per Next 16 docs (it only applies to
+// request-less handlers) — and on Vercel it appears to trigger the platform's
+// own cache management, which rewrote our manual Cache-Control to plain
+// "public" in production (verified: local Next serves the full header,
+// production served "public" only). The manual headers below are the source
+// of truth for this route's caching.
 import { getAllProducts } from "../../lib/getProducts";
 import productTagsData from "../../data/product_tags.json";
 import tagMapData from "../../data/tag_map.json";
@@ -199,8 +204,10 @@ export async function GET(req: NextRequest) {
     {
       status: 200,
       headers: {
-        //"Cache-Control": "public, max-age=0, must-revalidate" - Aditya 24/11/2027
-		"Cache-Control": "public, s-maxage=600, stale-while-revalidate=3600",
+        // Edge (s-maxage=600) + browser (max-age=300) + stale-while-revalidate:
+        // repeat shoppers get the feed from their own browser cache within 5 min,
+        // the edge serves everyone else without waking a serverless function.
+        "Cache-Control": "public, max-age=300, s-maxage=600, stale-while-revalidate=3600",
       },
     }
   );
