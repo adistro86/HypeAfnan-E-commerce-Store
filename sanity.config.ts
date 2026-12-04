@@ -18,7 +18,7 @@ export default defineConfig({
         title: 'Product by Category',
         schemaType: 'product',
         parameters: [{name: 'categoryId', type: 'string'}],
-        value: (params: any) => ({
+        value: (params: { categoryId: string }) => ({
           category: params.categoryId,
         }),
       },

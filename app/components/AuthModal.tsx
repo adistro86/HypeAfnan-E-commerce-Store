@@ -39,8 +39,8 @@ export default function AuthModal({ isOpen, onClose, locale }: AuthModalProps) {
         },
       });
       if (error) throw error;
-    } catch (err: any) {
-      setErrorMsg(err.message || `${provider} Sign-In failed.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : `${provider} Sign-In failed.`);
       setLoading(false);
     }
   };
@@ -85,9 +85,9 @@ export default function AuthModal({ isOpen, onClose, locale }: AuthModalProps) {
         showToast("Sign in successful!");
         onClose();
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("Auth error:", err);
-      setErrorMsg(err.message || "Authentication failed.");
+      setErrorMsg(err instanceof Error ? err.message : "Authentication failed.");
     } finally {
       setLoading(false);
     }

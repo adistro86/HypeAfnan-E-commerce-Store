@@ -49,8 +49,8 @@ export default function SignInPage() {
         if (error) throw error;
         router.push(`/${locale}`);
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || "Authentication failed.");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Authentication failed.");
     } finally {
       setLoading(false);
     }
@@ -67,8 +67,8 @@ export default function SignInPage() {
         },
       });
       if (error) throw error;
-    } catch (err: any) {
-      setErrorMsg(err.message || "Google Sign-In failed.");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Google Sign-In failed.");
       setLoading(false);
     }
   };

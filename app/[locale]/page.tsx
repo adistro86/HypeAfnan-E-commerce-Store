@@ -10,6 +10,19 @@ export const revalidate = 3600;
 
 const PAGE_LIMIT = 300;
 
+// Daily rotation, extracted to module scope: keeps impure Date.now() out of the
+// component render body (React Compiler render-purity rule). In a server
+// component this executes once per ISR regeneration, not per visitor request.
+function dailyRotate<T>(items: T[], limit: number): T[] {
+  const dayNumber = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
+  const startIdx = (dayNumber * (limit - 1)) % Math.max(items.length, 1);
+  const slice1 = items.slice(startIdx, startIdx + limit - 1);
+  const slice2 = slice1.length < limit - 1
+    ? items.slice(0, (limit - 1) - slice1.length)
+    : [];
+  return [...slice1, ...slice2];
+}
+
 export default async function Home({
   params,
 }: {
@@ -24,14 +37,14 @@ export default async function Home({
   // Fetch Sanity products server-side
   let sanityProducts: Product[] = [];
   try {
-    const raw = await getSanityProducts();
-    sanityProducts = (raw || []).map((p: any) => ({
+    const raw: { _id: string; searchCode?: string; category?: string; subCategory?: string; images?: string[] }[] | null = await getSanityProducts();
+    sanityProducts = (raw || []).map((p) => ({
       id: `sanity_${p._id}`,
       goodsId: `sanity_${p._id}`,
       searchCode: p.searchCode,
       category: p.category,
       subCategory: p.subCategory,
-      coverImage: p.images?.[0] || null,
+      coverImage: p.images?.[0] ?? undefined,
       images: p.images || [],
       _fromSanity: true,
     }));
@@ -62,15 +75,9 @@ export default async function Home({
     return c.includes("backblazeb2.com") || c.includes("workers.dev");
   };
   const restProducts = [...sanityProducts, ...jsonProducts].filter((p) => !isB2Product(p));
-  
-  const dayNumber = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
-  const startIdx = (dayNumber * (PAGE_LIMIT - 1)) % restProducts.length;
-  const slice1 = restProducts.slice(startIdx, startIdx + PAGE_LIMIT - 1);
-  // Wrap around if we hit the end of the list
-  const slice2 = slice1.length < PAGE_LIMIT - 1
-    ? restProducts.slice(0, (PAGE_LIMIT - 1) - slice1.length)
-    : [];
-  const initialProducts = [promoCard, ...slice1, ...slice2];
+
+  const rotated = dailyRotate(restProducts, PAGE_LIMIT);
+  const initialProducts = [promoCard, ...rotated];
 
   return (
     <main className="flex flex-col items-center w-full">

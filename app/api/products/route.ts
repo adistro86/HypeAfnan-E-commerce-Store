@@ -5,7 +5,30 @@ instead of waking up a serverless function and re-querying Sanity on every singl
 import { NextRequest, NextResponse } from "next/server";
 //export const revalidate = 0; // force fresh reads - Aditya 24/11/2027
 export const revalidate = 600;
-import { getAllProducts } from "../../lib/getProducts";
+import { getAllProducts, type Product } from "../../lib/getProducts";
+
+// Shape returned by the Sanity GROQ query (getSanityProducts)
+type SanityRawProduct = {
+  _id: string;
+  searchCode?: string;
+  category?: string;
+  subCategory?: string;
+  images?: string[];
+};
+
+// Unified feed shape: JSON Product + fields only Sanity/promo/derived items carry
+type FeedProduct = Product & {
+  _fromSanity?: boolean;
+  subCategory?: string;
+  timestamp?: number;
+  createdAt?: string;
+  hasVideo?: boolean;
+  videoUrl?: string;
+  video?: string;
+};
+
+const toTimestamp = (p: FeedProduct): number =>
+  Number(p.timestamp ?? p.createdAt ?? 0) || 0;
 import productTagsData from "../../data/product_tags.json";
 import tagMapData from "../../data/tag_map.json";
 import { getSanityProducts } from "../../../sanity/client";
@@ -27,16 +50,16 @@ export async function GET(req: NextRequest) {
   const tagName = (searchParams.get("tagName") || "").trim().toLowerCase();
   const groupName = (searchParams.get("groupName") || "").trim().toLowerCase();
 
-  let sanityProducts: any[] = [];
+  let sanityProducts: FeedProduct[] = [];
   try {
-    const raw = await getSanityProducts();
-    sanityProducts = (raw || []).map((p: any) => ({
+    const raw: SanityRawProduct[] | null = await getSanityProducts();
+    sanityProducts = (raw || []).map((p) => ({
       id: `sanity_${p._id}`,
       goodsId: `sanity_${p._id}`,
       searchCode: p.searchCode,
       category: p.category,
       subCategory: p.subCategory,
-      coverImage: p.images?.[0] || null,
+      coverImage: p.images?.[0] ?? undefined,
       images: p.images || [],
       timestamp: Date.now(), // Always sort Sanity products to the top
       _fromSanity: true,
@@ -50,7 +73,7 @@ export async function GET(req: NextRequest) {
   const jsonProducts = getAllProducts();
   
   // Create a hardcoded promo card that will always be pinned to the front
-  const hardcodedPromoCard = {
+  const hardcodedPromoCard: FeedProduct = {
     id: "promo-card-hero",
     goodsId: "promo-card-hero",
     title: "HYPEAFNAN",
@@ -69,7 +92,7 @@ export async function GET(req: NextRequest) {
   if (category === "all" && !tagId && !tagName && !groupName && !search) {
     const promoCard = products[0];
     // Exclude Backblaze-hosted products from the public feed — they only appear in their own category
-    const restProducts = products.slice(1).filter((p: any) => {
+    const restProducts = products.slice(1).filter((p: FeedProduct) => {
       const c = p.coverImage || p.imageUrl || "";
       return !c.includes("backblazeb2.com") && !c.includes("workers.dev");
     });
@@ -86,16 +109,12 @@ export async function GET(req: NextRequest) {
   if (category === "new") {
     // Sanity products are always newest — pin them first, then sort JSON products by timestamp
     // Exclude Backblaze products from the New feed
-    const sanity = products.filter((p: any) => p._fromSanity);
-    const rest = products.filter((p: any) => {
+    const sanity = products.filter((p: FeedProduct) => p._fromSanity);
+    const rest = products.filter((p: FeedProduct) => {
       if (p._fromSanity) return false;
       const c = p.coverImage || p.imageUrl || "";
       return !c.includes("backblazeb2.com") && !c.includes("workers.dev");
-    }).sort((a, b) => {
-      const tsA = (a.timestamp as number) || 0;
-      const tsB = (b.timestamp as number) || 0;
-      return tsB - tsA;
-    });
+    }).sort((a, b) => toTimestamp(b) - toTimestamp(a));
     filtered = [...sanity, ...rest];
   } else if (category === "video") {
     filtered = products.filter((p) => {
@@ -114,22 +133,18 @@ export async function GET(req: NextRequest) {
   if (tagId) {
     const targetTagId = Number(tagId);
 
-    filtered = filtered.filter((p: any) => {
+    filtered = filtered.filter((p: FeedProduct) => {
       // Sanity product: match by subCategory string against tagName from URL
       if (p._fromSanity) {
         return tagName && (p.subCategory || "").toLowerCase() === tagName.toLowerCase();
       }
       // JSON product: match by tag ID
-      const pId = p.goodsId || p.id;
+      const pId = p.goodsId || p.id || "";
       const tags = productTagsMap[pId];
       return tags && tags.includes(targetTagId);
     });
 
-    filtered.sort((a: any, b: any) => {
-      const tsA = a.timestamp || a.createdAt || 0;
-      const tsB = b.timestamp || b.createdAt || 0;
-      return tsB - tsA;
-    });
+    filtered.sort((a, b) => toTimestamp(b) - toTimestamp(a));
   } else if (groupName && groupName !== "all") {
     const fromTagMap = Object.keys(tagMap)
       .filter((tid) => tagMap[tid].groupName.toLowerCase() === groupName)
@@ -142,22 +157,22 @@ export async function GET(req: NextRequest) {
       : [];
     const groupTagIds = Array.from(new Set([...fromTagMap, ...fromCategories]));
 
-    filtered = filtered.filter((p: any) => {
+    filtered = filtered.filter((p: FeedProduct) => {
       // Sanity product: match by category string
       if (p._fromSanity) {
         return (p.category || "").toLowerCase() === groupName;
       }
       // JSON product: match by tag ID
-      const pId = p.goodsId || p.id;
+      const pId = p.goodsId || p.id || "";
       const tags = productTagsMap[pId];
       return tags && tags.some((t) => groupTagIds.includes(t));
     });
   } else if (tagName) {
-    filtered = filtered.filter((p: any) => {
+    filtered = filtered.filter((p: FeedProduct) => {
       if (p._fromSanity) {
         return (p.subCategory || "").toLowerCase().includes(tagName);
       }
-      const pId = p.goodsId || p.id;
+      const pId = p.goodsId || p.id || "";
       const tags = productTagsMap[pId];
       return tags && tags.some((t) => (tagMap[String(t)]?.tagName || "").toLowerCase().includes(tagName));
     });

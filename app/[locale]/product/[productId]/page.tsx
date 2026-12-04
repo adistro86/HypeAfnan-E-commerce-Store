@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import ProductDetailClient from "../../../components/ProductDetailClient";
+import type { Product } from "../../../components/ProductGrid";
 import { getProductById } from "../../../lib/getProducts";
 import { sanityClient } from "../../../../sanity/client";
 
@@ -12,11 +13,15 @@ interface PageProps {
   params: Promise<{ locale: string; productId: string }>;
 }
 
+// ProductDetailClient expects ProductGrid's Product; the Sanity branch also
+// carries subCategory/_fromSanity — extension type keeps both branches honest.
+type DetailProduct = Product & { subCategory?: string; _fromSanity?: boolean };
+
 export default async function ProductDetailPage({ params }: PageProps) {
   const { locale, productId } = await params;
   setRequestLocale(locale);
 
-  let product: any = undefined;
+  let product: DetailProduct | undefined = undefined;
 
   // 1. Check Sanity first (by searchCode or by Sanity _id)
   try {
@@ -33,7 +38,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
         searchCode: raw.searchCode,
         category: raw.category,
         subCategory: raw.subCategory,
-        coverImage: raw.images?.[0] || null,
+        coverImage: raw.images?.[0],
         images: raw.images || [],
         _fromSanity: true,
       };

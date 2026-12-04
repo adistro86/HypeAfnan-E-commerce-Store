@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Offline Node tooling (CommonJS one-offs — never shipped, never app code):
+    // linting them against Next.js app rules produces noise, not signal.
+    "scripts/**",
+    "add_translations.js",
   ]),
 ]);
 

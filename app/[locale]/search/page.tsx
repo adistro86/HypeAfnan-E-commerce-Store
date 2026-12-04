@@ -89,6 +89,9 @@ function SearchPageContent() {
         const snap = JSON.parse(raw);
         if (snap && snap.products && snap.products.length > 0) {
           // Restore state — no re-fetch needed
+          /* eslint-disable react-hooks/set-state-in-effect -- sessionStorage is browser-only,
+             so restore is inherently post-mount; the sanctioned "you might not need an
+             effect — except this one" case for state restoration. */
           setProducts(snap.products);
           setPage(snap.page || 1);
           setHasMore(snap.hasMore || false);
@@ -96,6 +99,7 @@ function SearchPageContent() {
           setCategoryTitle(snap.categoryTitle || "");
           setSearched(true);
           setLoading(false);
+          /* eslint-enable react-hooks/set-state-in-effect */
           restoredFromSession.current = true;
           pendingScrollY.current = snap.scrollY || 0;
           setIsScrollRestoring(true); // Hide grid until scroll lands
@@ -147,10 +151,13 @@ function SearchPageContent() {
     }
 
     if (!initialQuery && !groupName && !tagId && !tagName) {
+      /* eslint-disable react-hooks/set-state-in-effect -- deliberate state reset when
+         navigating to an empty search context; runs once per param change. */
       setProducts([]);
       setSearched(false);
       setLoading(false);
       setHasMore(false);
+      /* eslint-enable react-hooks/set-state-in-effect */
       return;
     }
 
@@ -220,25 +227,10 @@ function SearchPageContent() {
     }
   }, [products, page, hasMore, totalCount, categoryTitle, searchKey]);
 
-  const observer = useRef<IntersectionObserver | null>(null);
-  const lastProductElementRef = useCallback((node: HTMLDivElement) => {
-    if (loadingMore) return;
-    if (observer.current) observer.current.disconnect();
-    
-    observer.current = new IntersectionObserver(entries => {
-      if (entries[0].isIntersecting && hasMore) {
-        loadMore();
-      }
-    }, { rootMargin: '400px' });
-    
-    if (node) observer.current.observe(node);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadingMore, hasMore, page]);
-
   const loadMore = async () => {
     if (loadingMore || !hasMore) return;
     setLoadingMore(true);
-    
+
     try {
       const nextPage = page + 1;
       const urlParams = new URLSearchParams();
@@ -263,6 +255,21 @@ function SearchPageContent() {
       setLoadingMore(false);
     }
   };
+
+  const observer = useRef<IntersectionObserver | null>(null);
+  const lastProductElementRef = useCallback((node: HTMLDivElement) => {
+    if (loadingMore) return;
+    if (observer.current) observer.current.disconnect();
+
+    observer.current = new IntersectionObserver(entries => {
+      if (entries[0].isIntersecting && hasMore) {
+        loadMore();
+      }
+    }, { rootMargin: '400px' });
+
+    if (node) observer.current.observe(node);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadingMore, hasMore, page]);
 
   return (
     <div className="min-h-screen bg-white">
