@@ -3,9 +3,13 @@ instead of waking up a serverless function and re-querying Sanity on every singl
 */
 
 import { NextRequest, NextResponse } from "next/server";
-//export const revalidate = 0; // force fresh reads - Aditya 24/11/2027
-export const revalidate = 600;
-import { getAllProducts, type Product } from "../../lib/getProducts";
+// NOTE: no `revalidate` segment export here — this handler reads request search
+// params, so the segment config is inert per Next 16 docs, and on Vercel it
+// appeared to trigger platform cache management that rewrote the manual
+// Cache-Control header. The headers on the response are the source of truth.
+import { getAllProducts } from "../../lib/getProducts";
+import type { Product } from "../../types/product";
+import { PROMO_CARD, isB2Product, toTimestamp, rotateForDay } from "../../lib/catalog";
 
 // Shape returned by the Sanity GROQ query (getSanityProducts)
 type SanityRawProduct = {
@@ -16,19 +20,6 @@ type SanityRawProduct = {
   images?: string[];
 };
 
-// Unified feed shape: JSON Product + fields only Sanity/promo/derived items carry
-type FeedProduct = Product & {
-  _fromSanity?: boolean;
-  subCategory?: string;
-  timestamp?: number;
-  createdAt?: string;
-  hasVideo?: boolean;
-  videoUrl?: string;
-  video?: string;
-};
-
-const toTimestamp = (p: FeedProduct): number =>
-  Number(p.timestamp ?? p.createdAt ?? 0) || 0;
 import productTagsData from "../../data/product_tags.json";
 import tagMapData from "../../data/tag_map.json";
 import { getSanityProducts } from "../../../sanity/client";
@@ -50,7 +41,7 @@ export async function GET(req: NextRequest) {
   const tagName = (searchParams.get("tagName") || "").trim().toLowerCase();
   const groupName = (searchParams.get("groupName") || "").trim().toLowerCase();
 
-  let sanityProducts: FeedProduct[] = [];
+  let sanityProducts: Product[] = [];
   try {
     const raw: SanityRawProduct[] | null = await getSanityProducts();
     sanityProducts = (raw || []).map((p) => ({
@@ -72,19 +63,8 @@ export async function GET(req: NextRequest) {
 
   const jsonProducts = getAllProducts();
   
-  // Create a hardcoded promo card that will always be pinned to the front
-  const hardcodedPromoCard: FeedProduct = {
-    id: "promo-card-hero",
-    goodsId: "promo-card-hero",
-    title: "HYPEAFNAN",
-    coverImage: "SimpleHeroSection",
-    images: ["/images/Firstproductbg.jpeg"],
-    isPromo: true,
-    timestamp: Date.now() + 1000000, // Ensure it sorts to the top if sorting is applied
-  };
-
-  // Merge: Promo Card first, then Sanity products, then JSON products
-  const products = [hardcodedPromoCard, ...sanityProducts, ...jsonProducts];
+  // Merge: Promo Card first (single shared definition), then Sanity products, then JSON products
+  const products: Product[] = [PROMO_CARD, ...sanityProducts, ...jsonProducts];
 
   let filtered = products;
 
@@ -92,28 +72,19 @@ export async function GET(req: NextRequest) {
   if (category === "all" && !tagId && !tagName && !groupName && !search) {
     const promoCard = products[0];
     // Exclude Backblaze-hosted products from the public feed — they only appear in their own category
-    const restProducts = products.slice(1).filter((p: FeedProduct) => {
-      const c = p.coverImage || p.imageUrl || "";
-      return !c.includes("backblazeb2.com") && !c.includes("workers.dev");
-    });
-    const dayNumber = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
-    const startIdx = (dayNumber * 299) % restProducts.length;
-
-    // Create the fully rotated array
-    const slice1 = restProducts.slice(startIdx);
-    const slice2 = restProducts.slice(0, startIdx);
-    filtered = [promoCard, ...slice1, ...slice2];
+    const restProducts = products.slice(1).filter((p: Product) => !isB2Product(p));
+    // Rotate the whole list: page math and the homepage slice now share ONE primitive
+    filtered = [promoCard, ...rotateForDay(restProducts, limit)];
   }
 
   // Filter by Tab/Category
   if (category === "new") {
     // Sanity products are always newest — pin them first, then sort JSON products by timestamp
     // Exclude Backblaze products from the New feed
-    const sanity = products.filter((p: FeedProduct) => p._fromSanity);
-    const rest = products.filter((p: FeedProduct) => {
+    const sanity = products.filter((p: Product) => p._fromSanity);
+    const rest = products.filter((p: Product) => {
       if (p._fromSanity) return false;
-      const c = p.coverImage || p.imageUrl || "";
-      return !c.includes("backblazeb2.com") && !c.includes("workers.dev");
+      return !isB2Product(p);
     }).sort((a, b) => toTimestamp(b) - toTimestamp(a));
     filtered = [...sanity, ...rest];
   } else if (category === "video") {
@@ -133,7 +104,7 @@ export async function GET(req: NextRequest) {
   if (tagId) {
     const targetTagId = Number(tagId);
 
-    filtered = filtered.filter((p: FeedProduct) => {
+    filtered = filtered.filter((p: Product) => {
       // Sanity product: match by subCategory string against tagName from URL
       if (p._fromSanity) {
         return tagName && (p.subCategory || "").toLowerCase() === tagName.toLowerCase();
@@ -157,7 +128,7 @@ export async function GET(req: NextRequest) {
       : [];
     const groupTagIds = Array.from(new Set([...fromTagMap, ...fromCategories]));
 
-    filtered = filtered.filter((p: FeedProduct) => {
+    filtered = filtered.filter((p: Product) => {
       // Sanity product: match by category string
       if (p._fromSanity) {
         return (p.category || "").toLowerCase() === groupName;
@@ -168,7 +139,7 @@ export async function GET(req: NextRequest) {
       return tags && tags.some((t) => groupTagIds.includes(t));
     });
   } else if (tagName) {
-    filtered = filtered.filter((p: FeedProduct) => {
+    filtered = filtered.filter((p: Product) => {
       if (p._fromSanity) {
         return (p.subCategory || "").toLowerCase().includes(tagName);
       }
@@ -217,8 +188,10 @@ export async function GET(req: NextRequest) {
     {
       status: 200,
       headers: {
-        //"Cache-Control": "public, max-age=0, must-revalidate" - Aditya 24/11/2027
-		"Cache-Control": "public, s-maxage=600, stale-while-revalidate=3600",
+        // Edge (s-maxage=600) + browser (max-age=300) + stale-while-revalidate:
+        // repeat shoppers get the feed from their own browser cache within 5 min,
+        // the edge serves everyone else without waking a serverless function.
+        "Cache-Control": "public, max-age=300, s-maxage=600, stale-while-revalidate=3600",
       },
     }
   );

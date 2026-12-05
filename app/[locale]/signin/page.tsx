@@ -5,13 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { createClient } from "../../lib/supabase/client";
-import { useAppContext } from "../../context/AppContext";
 
 export default function SignInPage() {
   const params = useParams();
   const router = useRouter();
   const locale = (params?.locale as string) || "en";
-  const { copyToClipboard } = useAppContext();
 
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState("");

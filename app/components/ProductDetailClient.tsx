@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useTransition, useMemo } from "react";
-import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import type { Product } from "./ProductGrid";
@@ -98,7 +97,6 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
 
   // Use object-contain for products that need full image visibility (payments, non-cropped shots)
   const isPayment = (productId as string).startsWith("payment_");
-  const imgFit = isPayment ? "object-contain" : "object-cover";
 
   const whatsappMessage = useMemo(() => {
     return encodeURIComponent(

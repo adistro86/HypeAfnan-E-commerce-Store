@@ -14,15 +14,11 @@ interface PageProps {
   params: Promise<{ locale: string; productId: string }>;
 }
 
-// ProductDetailClient expects ProductGrid's Product; the Sanity branch also
-// carries subCategory/_fromSanity — extension type keeps both branches honest.
-type DetailProduct = Product & { subCategory?: string; _fromSanity?: boolean };
-
 // Shared lookup (used by the page AND generateMetadata so they agree on the product):
 // Sanity first (tagged, 24h), JSON catalog as fallback. Failures are LOGGED —
 // a silently-broken integration must not look like an empty catalog in prod.
-async function lookupProduct(productId: string): Promise<DetailProduct | undefined> {
-  let product: DetailProduct | undefined = undefined;
+async function lookupProduct(productId: string): Promise<Product | undefined> {
+  let product: Product | undefined = undefined;
 
   try {
     const sanityId = productId.startsWith("sanity_") ? productId.replace("sanity_", "") : null;

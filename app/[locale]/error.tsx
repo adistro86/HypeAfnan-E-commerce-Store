@@ -4,7 +4,6 @@
 // [locale] tree (grid, detail, modals) and shows a retry instead of unmounting
 // the whole app — the white-screen prevention layer.
 export default function LocaleError({
-  error,
   reset,
 }: {
   error: Error & { digest?: string };

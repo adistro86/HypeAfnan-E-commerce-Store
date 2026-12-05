@@ -1,38 +1,25 @@
-// force reload 7
 import path from "path";
 import fs from "fs";
+import type { Product } from "../types/product";
+import { asPromoCard, LEGACY_PROMO_ID } from "./catalog";
 
-export type Product = {
-  id?: string;
-  goodsId?: string;
-  title?: string;
-  name?: string;
-  coverImage?: string;
-  imageUrl?: string;
-  images?: string[];
-  searchCode?: string;
-  goodsCode?: string;
-  category?: string;
-  createdAt?: string;
-  [key: string]: unknown;
-};
+export type { Product };
+// The JSON files genuinely carry arbitrary extra fields — the index signature
+// lives HERE (at the parse boundary) instead of on the canonical Product type,
+// so unknown fields surface as compile errors everywhere else.
+type RawProduct = Product & { [key: string]: unknown };
 
 // Separate cache for listing (lean index) vs detail (full data)
-let cachedIndex: Product[] | null = null;
-let cachedFull: Product[] | null = null;
+let cachedIndex: RawProduct[] | null = null;
+let cachedFull: RawProduct[] | null = null;
 let cachedIndexMtime = 0;
-let cachedFullMtime = 0; // eslint-disable-line @typescript-eslint/no-unused-vars
+let cachedFullMtime = 0;
 
 // Helper to route Backblaze URLs through the Cloudflare Worker CDN
-function applyCdn(p: Product): Product {
-  if (p.searchCode === '183822' || p.id === '_dubqfZxLSiD8-BmUmOI1zx5MzZv762JAPgNgi8A') {
-    return {
-      ...p,
-      title: "HYPEAFNAN",
-      coverImage: "/images/Firstproductbg.jpeg",
-      images: ["/images/Firstproductbg.jpeg"],
-      isPromo: true
-    };
+// and reshape legacy promo identities into the canonical promo card.
+function applyCdn(p: RawProduct): RawProduct {
+  if (p.searchCode === '183822' || p.id === LEGACY_PROMO_ID) {
+    return { ...asPromoCard(p) } as RawProduct;
   }
 
   const workerUrl = "https://hypeafnan-cdn.afnanimran61.workers.dev";
@@ -56,7 +43,7 @@ function applyCdn(p: Product): Product {
  * Uses products_index.json (4.5MB) — much faster cold starts than products.json (24.7MB).
  * Cache is mtime-aware: automatically reloads if the JSON file changes on disk.
  */
-export function getAllProducts(): Product[] {
+export function getAllProducts(): RawProduct[] {
   const cwd = process.cwd();
 
   // Always prefer the lean index for listing — works on Vercel and locally
@@ -72,7 +59,7 @@ export function getAllProducts(): Product[] {
   try {
     const raw = fs.readFileSync(file, "utf-8");
     const data = JSON.parse(raw);
-    const rawProducts = (data.products || []) as Product[];
+    const rawProducts = (data.products || []) as RawProduct[];
     cachedIndex = rawProducts.map(applyCdn);
     cachedIndexMtime = mtime;
   } catch (e) {
@@ -83,7 +70,7 @@ export function getAllProducts(): Product[] {
     try {
       const raw = fs.readFileSync(fallbackFile, "utf-8");
       const data = JSON.parse(raw);
-      const rawProducts = (data.products || []) as Product[];
+      const rawProducts = (data.products || []) as RawProduct[];
       cachedIndex = rawProducts.map(applyCdn);
       // Key 0 (not the index's mtime): the full-file data must NOT be served
       // under the index's cache key — otherwise a recovered index would look
@@ -122,14 +109,14 @@ export function getProductById(id: string): Product | undefined {
     try {
       raw = fs.readFileSync(file, "utf-8");
       const data = JSON.parse(raw);
-      const rawProducts = (data.products || []) as Product[];
+      const rawProducts = (data.products || []) as RawProduct[];
       cachedFull = rawProducts.map(applyCdn);
       cachedFullMtime = mtime;
     } catch {
       // products_local.json may be mid-write (download script running) — fall back to stable products.json
       raw = fs.readFileSync(mainFile, "utf-8");
       const data = JSON.parse(raw);
-      const rawProducts = (data.products || []) as Product[];
+      const rawProducts = (data.products || []) as RawProduct[];
       cachedFull = rawProducts.map(applyCdn);
       cachedFullMtime = mtime;
     }

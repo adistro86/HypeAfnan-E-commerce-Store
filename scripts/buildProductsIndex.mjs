@@ -1,32 +1,49 @@
 /**
- * Rebuilds products_index.json from products_local.json + product_tags.json
- * The index contains lean fields needed for listing pages including category tags.
+ * Rebuilds products_index.json from products.json — the SINGLE source of truth.
+ *
+ * Contract (must match app/lib/getProducts.ts + app/api/products/route.ts):
+ *   id, goodsId, title, searchCode, coverImage, tagId, tagName, groupName,
+ *   _source, timestamp (fixes the "New" tab sort — was a silent no-op),
+ *   category (fixes category-text fuzzy search for JSON products),
+ *   hasVideo (precomputed — the API's video tab previously JSON.stringify'd
+ *   all 62,968 products per request).
+ *
+ * IMPORTANT: sources ONLY from products.json. Never products_local.json —
+ * that file is dev-only (local WebP paths) and previously produced a
+ * drifting index artifact when run on a dev machine.
+ * Output is compact (no pretty-print) — the old 2-space-indent artifact
+ * was 30MB; compact cuts cold-start parse cost substantially.
  */
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const LOCAL_FILE  = path.join(__dirname, "../app/data/products_local.json");
-const MAIN_FILE   = path.join(__dirname, "../app/data/products.json");
-const TAGS_FILE   = path.join(__dirname, "../app/data/product_tags.json");
-const INDEX_FILE  = path.join(__dirname, "../app/data/products_index.json");
+const MAIN_FILE  = path.join(__dirname, "../app/data/products.json");
+const TAGS_FILE  = path.join(__dirname, "../app/data/product_tags.json");
+const INDEX_FILE = path.join(__dirname, "../app/data/products_index.json");
 
-console.log("=== Rebuilding products_index.json ===");
+console.log("=== Rebuilding products_index.json (from products.json) ===");
+const { products } = JSON.parse(fs.readFileSync(MAIN_FILE, "utf-8"));
 
-// Use products_local.json if available (has CDN URLs), else fall back
-const sourceFile = fs.existsSync(LOCAL_FILE) ? LOCAL_FILE : MAIN_FILE;
-console.log(`Source: ${path.basename(sourceFile)}`);
-const { products } = JSON.parse(fs.readFileSync(sourceFile, "utf-8"));
-
-// Load category tags map: { goodsId -> { tagId, tagName, groupName } }
 let tagsMap = {};
 if (fs.existsSync(TAGS_FILE)) {
   tagsMap = JSON.parse(fs.readFileSync(TAGS_FILE, "utf-8"));
   console.log(`Tags loaded for ${Object.keys(tagsMap).length} products`);
 }
 
-const index = products.map(p => {
+const hasVideo = (p) =>
+  Boolean(
+    (Array.isArray(p.images) && p.images.some((i) => {
+      const s = String(i).toLowerCase();
+      return s.includes(".mp4") || s.includes("pvod");
+    })) ||
+    p.videoUrl ||
+    p.video ||
+    p.hasVideo
+  );
+
+const index = products.map((p) => {
   const gid = p.goodsId || p.id || "";
   const tag = tagsMap[gid] || {};
   return {
@@ -35,13 +52,15 @@ const index = products.map(p => {
     title:       p.title,
     searchCode:  p.searchCode,
     coverImage:  p.coverImage,
-    shopId:      p.shopId,
-    timestamp:   p.timestamp,
     tagId:       tag.tagId   || p.tagId   || null,
     tagName:     tag.tagName || p.tagName || null,
     groupName:   tag.groupName || p.groupName || null,
+    _source:     p._source   || null,
+    timestamp:   p.timestamp || p.createdAt || null,
+    category:    p.category  || null,
+    hasVideo:    hasVideo(p),
   };
 });
 
-fs.writeFileSync(INDEX_FILE, JSON.stringify({ products: index }, null, 2));
+fs.writeFileSync(INDEX_FILE, JSON.stringify({ products: index }));
 console.log(`Done! Written ${index.length} products to products_index.json`);

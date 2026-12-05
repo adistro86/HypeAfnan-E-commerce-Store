@@ -4,7 +4,6 @@
 // Without this, a root-level throw unmounts the whole React tree —
 // the November 2026 white-screen incident.
 export default function GlobalError({
-  error,
   reset,
 }: {
   error: Error & { digest?: string };

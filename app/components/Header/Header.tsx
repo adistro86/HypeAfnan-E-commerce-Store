@@ -336,7 +336,6 @@ function HeaderContent() {
         <CategoryModal
           isOpen={isCategoryOpen}
           onClose={() => setIsCategoryOpen(false)}
-          locale={locale}
           onSelectCategory={handleSelectCategory}
         />
       </header>
@@ -600,7 +599,6 @@ function HeaderContent() {
       <CategoryModal
         isOpen={isCategoryOpen}
         onClose={() => setIsCategoryOpen(false)}
-        locale={locale}
         onSelectCategory={handleSelectCategory}
       />
 
