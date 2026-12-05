@@ -7,7 +7,9 @@ import { routing } from "@/i18n/routing";
 import "../globals.css";
 import RouteProgressBar from "../components/RouteProgressBar";
 import LayoutWrapper from "../components/LayoutWrapper";
+import CartDrawer from "../components/CartDrawer";
 import { AppProvider } from "../context/AppContext";
+import { CartProvider } from "../context/CartContext";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -105,10 +107,13 @@ export default async function LocaleLayout({
       <body className="min-h-full flex flex-col">
         <NextIntlClientProvider locale={locale} messages={messages}>
           <AppProvider>
-            <RouteProgressBar />
-            <LayoutWrapper>
-              {children}
-            </LayoutWrapper>
+            <CartProvider>
+              <RouteProgressBar />
+              <LayoutWrapper>
+                {children}
+              </LayoutWrapper>
+              <CartDrawer />
+            </CartProvider>
           </AppProvider>
         </NextIntlClientProvider>
       </body>

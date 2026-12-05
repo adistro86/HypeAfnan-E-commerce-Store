@@ -8,6 +8,7 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useState, useRef, useEffect, useTransition, useCallback, useMemo, Suspense } from "react";
 import { CategoryIcon, SearchIcon } from "../Icons";
 import CategoryModal from "../CategoryModal";
+import { useCart } from "../../context/CartContext";
 import AuthModal from "../AuthModal";
 import ProfileModal from "../ProfileModal";
 import { createClient } from "../../lib/supabase/client";
@@ -36,6 +37,7 @@ function HeaderContent() {
   const isSearchPage = useMemo(() => (pathname || "").includes("/search"), [pathname]);
 
   const { showToast } = useAppContext();
+  const { count: cartCount, openCart } = useCart();
   const supabase = useMemo(() => createClient(), []);
   const [user, setUser] = useState<User | null>(null);
   const [openUserMenu, setOpenUserMenu] = useState(false);
@@ -393,8 +395,27 @@ function HeaderContent() {
 
         {/* Right Section */}
         <div className="flex items-center gap-3 flex-1 justify-end">
-          {/* DESKTOP: Globe and Sign In */}
+          {/* DESKTOP: Cart, Globe and Sign In */}
           <div className="hidden sm:flex items-center gap-3">
+            {/* Cart (D6 negotiation-commerce) */}
+            <button
+              type="button"
+              onClick={openCart}
+              aria-label="Open cart"
+              className="relative flex items-center justify-center bg-transparent border-none cursor-pointer transition-opacity duration-150 ease-in hover:opacity-70"
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="text-gray-700">
+                <circle cx="9" cy="21" r="1" />
+                <circle cx="20" cy="21" r="1" />
+                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+              </svg>
+              {cartCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-[#38c172] text-white text-[10px] font-bold leading-none">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
+            </button>
+
             <div className="relative" ref={dropdownRef}>
               <button
                 className="flex items-center justify-center bg-transparent border-none cursor-pointer transition-opacity duration-150 ease-in hover:opacity-70"
