@@ -54,8 +54,27 @@ export default async function Home({
   const rotated = rotateForDay(restProducts, PAGE_LIMIT);
   const initialProducts: Product[] = [PROMO_CARD, ...rotated.slice(0, PAGE_LIMIT - 1)];
 
+  const websiteJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "HypeAfnan",
+    url: "https://www.hypeafnan.com",
+    potentialAction: {
+      "@type": "SearchAction",
+      target: "https://www.hypeafnan.com/${locale}/search?search={search_term_string}",
+      "query-input": "required name=search_term_string",
+    },
+  };
+
   return (
     <main className="flex flex-col items-center w-full">
+      {/* Site structured data + search-action (zero schema.org before) */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(websiteJsonLd).replace(/</g, "\u003c"),
+        }}
+      />
       {/* Hero Section */}
       <section className="w-full max-w-300 mx-auto px-4 sm:px-6 lg:px-8 pt-0 pb-4">
         <div className="relative w-full aspect-4/5 sm:aspect-4/3 md:aspect-3/2 lg:aspect-video rounded-md overflow-hidden bg-black text-white">

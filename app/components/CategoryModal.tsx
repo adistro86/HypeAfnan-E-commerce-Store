@@ -1,4 +1,5 @@
 "use client";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
 import React, { useState } from "react";
 import Image from "next/image";
@@ -28,6 +29,7 @@ interface CategoryModalProps {
 const groups = categoriesData as CategoryGroup[];
 
 export default function CategoryModal({ isOpen, onClose, onSelectCategory }: CategoryModalProps) {
+  useEscapeKey(isOpen, onClose);
   const [selectedGroupIdx, setSelectedGroupIdx] = useState(0);
 
   if (!isOpen) return null;

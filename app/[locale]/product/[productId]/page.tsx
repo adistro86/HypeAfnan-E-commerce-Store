@@ -85,5 +85,26 @@ export default async function ProductDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  return <ProductDetailClient product={product} />;
+  const productJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.title || product.searchCode || "Product",
+    sku: product.searchCode || undefined,
+    image: product.coverImage ? [product.coverImage] : undefined,
+    url: `https://www.hypeafnan.com/${locale}/product/${productId}`,
+    brand: { "@type": "Brand", name: "HypeAfnan" },
+  };
+
+  return (
+    <>
+      {/* Product structured data — 62k pages had zero schema.org before */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(productJsonLd).replace(/</g, "\u003c"),
+        }}
+      />
+      <ProductDetailClient product={product} />
+    </>
+  );
 }

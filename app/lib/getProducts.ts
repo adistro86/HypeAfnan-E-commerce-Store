@@ -14,6 +14,20 @@ let cachedIndex: RawProduct[] | null = null;
 let cachedFull: RawProduct[] | null = null;
 let cachedIndexMtime = 0;
 let cachedFullMtime = 0;
+// id -> product lookup map, rebuilt whenever cachedFull is (audit: the old
+// linear .find() scanned 62,968 items on every product-detail request)
+let cachedFullById: Map<string, RawProduct> | null = null;
+
+function buildIdMap(products: RawProduct[]): Map<string, RawProduct> {
+  const map = new Map<string, RawProduct>();
+  for (const p of products) {
+    // First match wins — preserves the old .find() semantics for duplicates
+    for (const key of [p.goodsId, p.id, p.searchCode]) {
+      if (key && !map.has(key)) map.set(key, p);
+    }
+  }
+  return map;
+}
 
 // Helper to route Backblaze URLs through the Cloudflare Worker CDN
 // and reshape legacy promo identities into the canonical promo card.
@@ -111,6 +125,7 @@ export function getProductById(id: string): Product | undefined {
       const data = JSON.parse(raw);
       const rawProducts = (data.products || []) as RawProduct[];
       cachedFull = rawProducts.map(applyCdn);
+      cachedFullById = buildIdMap(cachedFull);
       cachedFullMtime = mtime;
     } catch {
       // products_local.json may be mid-write (download script running) — fall back to stable products.json
@@ -118,6 +133,7 @@ export function getProductById(id: string): Product | undefined {
       const data = JSON.parse(raw);
       const rawProducts = (data.products || []) as RawProduct[];
       cachedFull = rawProducts.map(applyCdn);
+      cachedFullById = buildIdMap(cachedFull);
       cachedFullMtime = mtime;
     }
   }
@@ -133,7 +149,5 @@ export function getProductById(id: string): Product | undefined {
     };
   }
 
-  return cachedFull.find(
-    (p) => p.goodsId === id || p.id === id || p.searchCode === id
-  );
+  return cachedFullById?.get(id);
 }

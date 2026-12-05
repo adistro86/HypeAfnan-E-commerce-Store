@@ -14,18 +14,17 @@ import ProfileModal from "../ProfileModal";
 import { createClient } from "../../lib/supabase/client";
 import { useAppContext } from "../../context/AppContext";
 
-const LANGUAGES = [
-  { code: "en", label: "English" },
-  { code: "zh", label: "简体中文" },
-  { code: "fr", label: "Français" },
-  { code: "it", label: "Italiano" },
-  { code: "ja", label: "日本語" },
-  { code: "es", label: "Español" },
-  { code: "de", label: "Deutsch" },
-  { code: "ar", label: "العربية" },
-  { code: "ru", label: "русский" },
-  { code: "pt", label: "português" },
-];
+// Locale codes come from the single source (i18n/routing) — adding a locale
+// now only touches routing.ts + a messages file, not this list (audit S8)
+import { routing } from "@/i18n/routing";
+const LANGUAGE_LABELS: Record<string, string> = {
+  en: "English", zh: "简体中文", fr: "Français", it: "Italiano", ja: "日本語",
+  es: "Español", de: "Deutsch", ar: "العربية", ru: "русский", pt: "português",
+};
+const LANGUAGES = routing.locales.map((code) => ({
+  code,
+  label: LANGUAGE_LABELS[code] || code,
+}));
 
 function HeaderContent() {
   const t = useTranslations("header");

@@ -1,4 +1,5 @@
 "use client";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
 import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
@@ -19,6 +20,7 @@ export default function ProfileModal({
   user,
   onUserUpdate,
 }: ProfileModalProps) {
+  useEscapeKey(isOpen && !!user, onClose);
   const { showToast } = useAppContext();
   const supabase = createClient();
 
