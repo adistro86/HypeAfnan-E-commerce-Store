@@ -75,13 +75,28 @@ export function getAllProducts(): Product[] {
     const rawProducts = (data.products || []) as Product[];
     cachedIndex = rawProducts.map(applyCdn);
     cachedIndexMtime = mtime;
-  } catch {
-    // Fallback to full products.json if index is unreadable
-    const raw = fs.readFileSync(fallbackFile, "utf-8");
-    const data = JSON.parse(raw);
-    const rawProducts = (data.products || []) as Product[];
-    cachedIndex = rawProducts.map(applyCdn);
-    cachedIndexMtime = mtime;
+  } catch (e) {
+    // Fallback to full products.json if index is unreadable.
+    // NOTE: this read is guarded too — an unguarded throw here 500s the
+    // homepage (there is no route-level try/catch above us).
+    console.error("products_index.json unreadable, falling back to products.json:", e);
+    try {
+      const raw = fs.readFileSync(fallbackFile, "utf-8");
+      const data = JSON.parse(raw);
+      const rawProducts = (data.products || []) as Product[];
+      cachedIndex = rawProducts.map(applyCdn);
+      // Key 0 (not the index's mtime): the full-file data must NOT be served
+      // under the index's cache key — otherwise a recovered index would look
+      // "unchanged" and the fallback data would persist. With key 0, every
+      // call retries the index until it reads successfully again.
+      cachedIndexMtime = 0;
+    } catch (fallbackError) {
+      // Both sources unreadable: fail with an empty catalog rather than crashing
+      // the request — the error boundaries show a recoverable state, not a 500.
+      console.error("Both product data files unreadable:", fallbackError);
+      cachedIndex = [];
+      cachedIndexMtime = 0;
+    }
   }
   return cachedIndex!;
 }

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import ProductDetailClient from "../../../components/ProductDetailClient";
@@ -17,13 +18,12 @@ interface PageProps {
 // carries subCategory/_fromSanity — extension type keeps both branches honest.
 type DetailProduct = Product & { subCategory?: string; _fromSanity?: boolean };
 
-export default async function ProductDetailPage({ params }: PageProps) {
-  const { locale, productId } = await params;
-  setRequestLocale(locale);
-
+// Shared lookup (used by the page AND generateMetadata so they agree on the product):
+// Sanity first (tagged, 24h), JSON catalog as fallback. Failures are LOGGED —
+// a silently-broken integration must not look like an empty catalog in prod.
+async function lookupProduct(productId: string): Promise<DetailProduct | undefined> {
   let product: DetailProduct | undefined = undefined;
 
-  // 1. Check Sanity first (by searchCode or by Sanity _id)
   try {
     const sanityId = productId.startsWith("sanity_") ? productId.replace("sanity_", "") : null;
     const query = sanityId
@@ -43,15 +43,48 @@ export default async function ProductDetailPage({ params }: PageProps) {
         _fromSanity: true,
       };
     }
-  } catch {
-    // Sanity unavailable
+  } catch (e) {
+    // Sanity unavailable — degrade to the JSON catalog, but make it visible in logs
+    console.error("Sanity product lookup failed, falling back to JSON:", e);
   }
 
-  // 2. Fallback to JSON file
   if (!product) {
     product = getProductById(productId);
   }
 
+  return product;
+}
+
+// Per-product metadata: 62k pages previously inherited the homepage default
+// title — the single biggest on-page SEO gap. Layout's title template appends
+// "| HypeAfnan". Canonical is per-page (was hardcoded homepage for all routes).
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { locale, productId } = await params;
+  const product = await lookupProduct(productId);
+  if (!product) return {};
+
+  const title = product.searchCode || product.title || "Product";
+  const description = [product.category, product.subCategory]
+    .filter(Boolean)
+    .join(" — ") || "Browse this product at HypeAfnan";
+
+  return {
+    title,
+    description,
+    alternates: { canonical: `/${locale}/product/${productId}` },
+    openGraph: {
+      title,
+      description,
+      images: product.coverImage ? [{ url: product.coverImage }] : undefined,
+    },
+  };
+}
+
+export default async function ProductDetailPage({ params }: PageProps) {
+  const { locale, productId } = await params;
+  setRequestLocale(locale);
+
+  const product = await lookupProduct(productId);
   if (!product) {
     notFound();
   }

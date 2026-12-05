@@ -48,8 +48,10 @@ export default async function Home({
       images: p.images || [],
       _fromSanity: true,
     }));
-  } catch {
-    // Sanity unavailable — continue with JSON products only
+  } catch (e) {
+    // Sanity unavailable — degrade to JSON products, but LOG it:
+    // a silently-broken integration must be visible in prod logs
+    console.error("Sanity fetch failed on homepage, serving JSON products only:", e);
   }
 
   // JSON products

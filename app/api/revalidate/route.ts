@@ -11,10 +11,19 @@
 // "redeploy to clear the cache" (the 327f7e2-era hack).
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 
 export async function POST(req: NextRequest) {
   const secret = req.headers.get("x-webhook-secret");
-  if (!process.env.SANITY_WEBHOOK_SECRET || secret !== process.env.SANITY_WEBHOOK_SECRET) {
+  const expected = process.env.SANITY_WEBHOOK_SECRET;
+  // Timing-safe comparison: a plain !== leaks secret bytes via response timing.
+  // Fail-closed on missing env (no secret configured = nobody may revalidate).
+  if (
+    !expected ||
+    !secret ||
+    secret.length !== expected.length ||
+    !timingSafeEqual(Buffer.from(secret), Buffer.from(expected))
+  ) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
@@ -24,9 +33,8 @@ export async function POST(req: NextRequest) {
     revalidateTag("sanity-products", "max");
     return NextResponse.json({ revalidated: true, timestamp: Date.now() });
   } catch (e) {
-    return NextResponse.json(
-      { error: "Revalidation failed", detail: String(e) },
-      { status: 500 }
-    );
+    // No internal error detail to the caller (minor info-disclosure hardening)
+    console.error("Revalidation failed:", e);
+    return NextResponse.json({ error: "Revalidation failed" }, { status: 500 });
   }
 }

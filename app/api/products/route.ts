@@ -189,7 +189,10 @@ export async function GET(req: NextRequest) {
     if (exactCodeMatches.length > 0) {
       // Return all exact matches — client redirects only if there's exactly 1
       return NextResponse.json(
-        { products: exactCodeMatches, total: exactCodeMatches.length, page: 1, limit, totalPages: 1, exactMatch: true },
+        // Uniform response contract: both branches carry hasMore AND totalPages
+        // (the client previously read totalPages which only this branch returned,
+        // silently breaking homepage infinite scroll at 600 items)
+        { products: exactCodeMatches, total: exactCodeMatches.length, page: 1, limit, totalPages: 1, hasMore: false, exactMatch: true },
         { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } }
       );
     }
@@ -210,7 +213,7 @@ export async function GET(req: NextRequest) {
   const hasMore = start + limit < filtered.length;
 
   return NextResponse.json(
-    { products: paginated, total: filtered.length, hasMore, exactMatch: false },
+    { products: paginated, total: filtered.length, totalPages, hasMore, exactMatch: false },
     {
       status: 200,
       headers: {

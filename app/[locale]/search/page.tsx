@@ -45,6 +45,9 @@ function SearchPageContent() {
   const [searched, setSearched] = useState(false);
   const [categoryTitle, setCategoryTitle] = useState("");
   const [totalCount, setTotalCount] = useState(0);
+  const [fetchError, setFetchError] = useState(false);
+  // Aborts the in-flight fetch when superseded by a newer query or on unmount
+  const abortRef = useRef<AbortController | null>(null);
 
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -143,7 +146,67 @@ function SearchPageContent() {
     requestAnimationFrame(tryScroll);
   }, [products.length]); // Re-runs whenever products array grows
 
-  // --- Fresh fetch (skip when restoring from session) ---
+  // --- Fresh fetch (abortable: a newer query supersedes an in-flight one) ---
+  const loadCategoryProducts = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setLoading(true);
+    setSearched(true);
+    setPage(1);
+    setFetchError(false);
+
+    const displayTitle = tagName || groupName || initialQuery || "Products";
+    setCategoryTitle(displayTitle);
+
+    let isRedirecting = false;
+
+    try {
+      const urlParams = new URLSearchParams();
+      if (initialQuery) urlParams.set("search", initialQuery);
+      if (tagId) urlParams.set("tagId", tagId);
+      if (tagName) urlParams.set("tagName", tagName);
+      if (groupName) urlParams.set("groupName", groupName);
+      urlParams.set("limit", "150");
+      urlParams.set("page", "1");
+      // NOTE: no _t cache-buster — a unique URL per request defeats the API's
+      // edge caching entirely (0% hit rate). cache: "no-store" achieves the
+      // original intent (always-fresh in the browser) without busting the CDN.
+
+      const res = await fetch(`/api/products?${urlParams.toString()}`, {
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error("Search failed");
+      const data = await res.json();
+      // A superseded fetch must not overwrite the newer query's results
+      if (controller.signal.aborted) return;
+
+      setProducts(data.products || []);
+      setTotalCount(data.total || data.products?.length || 0);
+      setHasMore(data.hasMore || false);
+
+      if (data.exactMatch && data.products?.length === 1) {
+        const match = data.products[0];
+        const targetId = match.goodsId || match.id || match.searchCode;
+        isRedirecting = true;
+        router.push(`/${locale}/product/${targetId}`);
+        return;
+      }
+    } catch (e) {
+      if (e instanceof Error && e.name === "AbortError") return;
+      console.error("Fetch products error:", e);
+      setFetchError(true);
+      setProducts([]);
+      setHasMore(false);
+    } finally {
+      if (!isRedirecting && abortRef.current === controller) {
+        setLoading(false);
+      }
+    }
+  }, [initialQuery, groupName, tagId, tagName, locale, router]);
+
   useEffect(() => {
     if (restoredFromSession.current) {
       restoredFromSession.current = false;
@@ -161,54 +224,9 @@ function SearchPageContent() {
       return;
     }
 
-    async function loadCategoryProducts() {
-      setLoading(true);
-      setSearched(true);
-      setPage(1);
-
-      const displayTitle = tagName || groupName || initialQuery || "Products";
-      setCategoryTitle(displayTitle);
-
-      let isRedirecting = false;
-
-      try {
-        const urlParams = new URLSearchParams();
-        if (initialQuery) urlParams.set("search", initialQuery);
-        if (tagId) urlParams.set("tagId", tagId);
-        if (tagName) urlParams.set("tagName", tagName);
-        if (groupName) urlParams.set("groupName", groupName);
-        urlParams.set("limit", "150");
-        urlParams.set("page", "1");
-        urlParams.set("_t", Date.now().toString()); // Bypass browser cache
-
-        const res = await fetch(`/api/products?${urlParams.toString()}`);
-        if (!res.ok) throw new Error("Search failed");
-        const data = await res.json();
-
-        setProducts(data.products || []);
-        setTotalCount(data.total || data.products?.length || 0);
-        setHasMore(data.hasMore || false);
-
-        if (data.exactMatch && data.products?.length === 1) {
-          const match = data.products[0];
-          const targetId = match.goodsId || match.id || match.searchCode;
-          isRedirecting = true;
-          router.push(`/${locale}/product/${targetId}`);
-          return;
-        }
-      } catch (e) {
-        console.error("Fetch products error:", e);
-        setProducts([]);
-        setHasMore(false);
-      } finally {
-        if (!isRedirecting) {
-          setLoading(false);
-        }
-      }
-    }
-
     loadCategoryProducts();
-  }, [initialQuery, groupName, tagId, tagName, locale, router]);
+    return () => abortRef.current?.abort();
+  }, [initialQuery, groupName, tagId, tagName, loadCategoryProducts]);
 
   // --- Called by ProductGrid right before navigating to a product ---
   const saveScrollSnapshot = useCallback(() => {
@@ -240,9 +258,12 @@ function SearchPageContent() {
       if (groupName) urlParams.set("groupName", groupName);
       urlParams.set("limit", "150");
       urlParams.set("page", nextPage.toString());
-      urlParams.set("_t", Date.now().toString());
+      // No _t cache-buster (defeats edge caching); no-store keeps it fresh in-browser
 
-      const res = await fetch(`/api/products?${urlParams.toString()}`);
+      const res = await fetch(`/api/products?${urlParams.toString()}`, {
+        signal: abortRef.current?.signal,
+        cache: "no-store",
+      });
       if (!res.ok) throw new Error("Load more failed");
       const data = await res.json();
 
@@ -250,6 +271,7 @@ function SearchPageContent() {
       setHasMore(data.hasMore || false);
       setPage(nextPage);
     } catch (e) {
+      if (e instanceof Error && e.name === "AbortError") return;
       console.error("Load more error:", e);
     } finally {
       setLoadingMore(false);
@@ -291,7 +313,20 @@ function SearchPageContent() {
           </div>
         )}
 
-        {!loading && searched && products.length === 0 && (
+        {!loading && fetchError && (
+          <div className="text-center py-16">
+            <p className="text-[15px] text-gray-600 font-medium">Couldn&apos;t load products</p>
+            <p className="text-[13px] text-gray-400 mt-1">Something went wrong. Please try again.</p>
+            <button
+              onClick={loadCategoryProducts}
+              className="mt-5 px-5 py-2.5 rounded-lg bg-black text-white text-sm font-medium hover:bg-gray-800 transition-colors"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {!loading && searched && !fetchError && products.length === 0 && (
           <div className="text-center py-16 text-gray-400">
             <p className="text-[15px]">No products found for &ldquo;{categoryTitle}&rdquo;</p>
             <p className="text-[13px] mt-1">Try a different keyword or product code</p>

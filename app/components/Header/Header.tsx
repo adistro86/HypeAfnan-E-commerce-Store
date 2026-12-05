@@ -49,7 +49,7 @@ function HeaderContent() {
   const [, startTransition] = useTransition();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
-  const avatarInputRef = useRef<HTMLInputElement>(null);
+  // (avatar upload input + handler removed — see cleanup note near the avatar display)
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -117,26 +117,6 @@ function HeaderContent() {
     setUser(null);
     setOpenUserMenu(false);
     showToast("Signed out successfully!");
-  };
-
-  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const avatarUrl = event.target?.result as string;
-      try {
-        await supabase.auth.updateUser({ data: { avatar_url: avatarUrl } });
-        setUser((prev) => (prev ? {
-          ...prev,
-          user_metadata: { ...prev.user_metadata, avatar_url: avatarUrl },
-        } : null));
-        showToast("Avatar updated successfully!");
-      } catch {
-        showToast("Failed to update avatar");
-      }
-    };
-    reader.readAsDataURL(file);
   };
 
   const switchLanguage = useCallback((code: string) => {
@@ -301,13 +281,10 @@ function HeaderContent() {
                               <circle cx="12" cy="13" r="4"/>
                             </svg>
                           </div>
-                          <input
-                            ref={avatarInputRef}
-                            type="file"
-                            accept="image/*"
-                            onChange={handleAvatarUpload}
-                            className="hidden"
-                          />
+                          {/* Avatar upload removed: the base64-into-user_metadata flow was
+                              doubly dead (input never triggered) and would break Supabase's
+                              ~1KB metadata limit. ProfileModal implements the correct flow
+                              (canvas-compress -> Storage -> public URL). */}
                         </div>
 
                         <div className="flex flex-col overflow-hidden">
