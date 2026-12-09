@@ -8,23 +8,23 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useState, useRef, useEffect, useTransition, useCallback, useMemo, Suspense } from "react";
 import { CategoryIcon, SearchIcon } from "../Icons";
 import CategoryModal from "../CategoryModal";
+import { useCart } from "../../context/CartContext";
 import AuthModal from "../AuthModal";
 import ProfileModal from "../ProfileModal";
 import { createClient } from "../../lib/supabase/client";
 import { useAppContext } from "../../context/AppContext";
 
-const LANGUAGES = [
-  { code: "en", label: "English" },
-  { code: "zh", label: "简体中文" },
-  { code: "fr", label: "Français" },
-  { code: "it", label: "Italiano" },
-  { code: "ja", label: "日本語" },
-  { code: "es", label: "Español" },
-  { code: "de", label: "Deutsch" },
-  { code: "ar", label: "العربية" },
-  { code: "ru", label: "русский" },
-  { code: "pt", label: "português" },
-];
+// Locale codes come from the single source (i18n/routing) — adding a locale
+// now only touches routing.ts + a messages file, not this list (audit S8)
+import { routing } from "@/i18n/routing";
+const LANGUAGE_LABELS: Record<string, string> = {
+  en: "English", zh: "简体中文", fr: "Français", it: "Italiano", ja: "日本語",
+  es: "Español", de: "Deutsch", ar: "العربية", ru: "русский", pt: "português",
+};
+const LANGUAGES = routing.locales.map((code) => ({
+  code,
+  label: LANGUAGE_LABELS[code] || code,
+}));
 
 function HeaderContent() {
   const t = useTranslations("header");
@@ -36,6 +36,7 @@ function HeaderContent() {
   const isSearchPage = useMemo(() => (pathname || "").includes("/search"), [pathname]);
 
   const { showToast } = useAppContext();
+  const { count: cartCount, openCart } = useCart();
   const supabase = useMemo(() => createClient(), []);
   const [user, setUser] = useState<User | null>(null);
   const [openUserMenu, setOpenUserMenu] = useState(false);
@@ -49,7 +50,7 @@ function HeaderContent() {
   const [, startTransition] = useTransition();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
-  const avatarInputRef = useRef<HTMLInputElement>(null);
+  // (avatar upload input + handler removed — see cleanup note near the avatar display)
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -117,26 +118,6 @@ function HeaderContent() {
     setUser(null);
     setOpenUserMenu(false);
     showToast("Signed out successfully!");
-  };
-
-  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const avatarUrl = event.target?.result as string;
-      try {
-        await supabase.auth.updateUser({ data: { avatar_url: avatarUrl } });
-        setUser((prev) => (prev ? {
-          ...prev,
-          user_metadata: { ...prev.user_metadata, avatar_url: avatarUrl },
-        } : null));
-        showToast("Avatar updated successfully!");
-      } catch {
-        showToast("Failed to update avatar");
-      }
-    };
-    reader.readAsDataURL(file);
   };
 
   const switchLanguage = useCallback((code: string) => {
@@ -301,13 +282,10 @@ function HeaderContent() {
                               <circle cx="12" cy="13" r="4"/>
                             </svg>
                           </div>
-                          <input
-                            ref={avatarInputRef}
-                            type="file"
-                            accept="image/*"
-                            onChange={handleAvatarUpload}
-                            className="hidden"
-                          />
+                          {/* Avatar upload removed: the base64-into-user_metadata flow was
+                              doubly dead (input never triggered) and would break Supabase's
+                              ~1KB metadata limit. ProfileModal implements the correct flow
+                              (canvas-compress -> Storage -> public URL). */}
                         </div>
 
                         <div className="flex flex-col overflow-hidden">
@@ -359,7 +337,6 @@ function HeaderContent() {
         <CategoryModal
           isOpen={isCategoryOpen}
           onClose={() => setIsCategoryOpen(false)}
-          locale={locale}
           onSelectCategory={handleSelectCategory}
         />
       </header>
@@ -417,8 +394,27 @@ function HeaderContent() {
 
         {/* Right Section */}
         <div className="flex items-center gap-3 flex-1 justify-end">
-          {/* DESKTOP: Globe and Sign In */}
+          {/* DESKTOP: Cart, Globe and Sign In */}
           <div className="hidden sm:flex items-center gap-3">
+            {/* Cart (D6 negotiation-commerce) */}
+            <button
+              type="button"
+              onClick={openCart}
+              aria-label="Open cart"
+              className="relative flex items-center justify-center bg-transparent border-none cursor-pointer transition-opacity duration-150 ease-in hover:opacity-70"
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="text-gray-700">
+                <circle cx="9" cy="21" r="1" />
+                <circle cx="20" cy="21" r="1" />
+                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+              </svg>
+              {cartCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-[#38c172] text-white text-[10px] font-bold leading-none">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
+            </button>
+
             <div className="relative" ref={dropdownRef}>
               <button
                 className="flex items-center justify-center bg-transparent border-none cursor-pointer transition-opacity duration-150 ease-in hover:opacity-70"
@@ -623,7 +619,6 @@ function HeaderContent() {
       <CategoryModal
         isOpen={isCategoryOpen}
         onClose={() => setIsCategoryOpen(false)}
-        locale={locale}
         onSelectCategory={handleSelectCategory}
       />
 

@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState, useCallback, useTransition, useMemo } from "react";
-import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCart } from "../context/CartContext";
+import { buildSingleProductUrl } from "../lib/negotiate";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import type { Product } from "./ProductGrid";
@@ -12,7 +13,6 @@ interface ProductDetailClientProps {
   product: Product | null;
 }
 
-const WHATSAPP_NUMBER = "923199775990";
 
 function ShareIcon() {
   return (
@@ -44,7 +44,8 @@ function WhatsAppIcon() {
 
 export default function ProductDetailClient({ product }: ProductDetailClientProps) {
   const router = useRouter();
-  const { locale, copyToClipboard } = useAppContext();
+  const { locale, copyToClipboard, showToast } = useAppContext();
+  const { addItem } = useCart();
   const t = useTranslations("productDetail");
   // For dispatched videos: auto-start on the first MP4 slide instead of the JPG thumbnail
   const initialSlide = useMemo(() => {
@@ -98,15 +99,11 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
 
   // Use object-contain for products that need full image visibility (payments, non-cropped shots)
   const isPayment = (productId as string).startsWith("payment_");
-  const imgFit = isPayment ? "object-contain" : "object-cover";
 
-  const whatsappMessage = useMemo(() => {
-    return encodeURIComponent(
-      `Hi, I'm interested in this product:\n${title ? `Name: ${title}\n` : ""}${searchCode ? `Search Code: ${searchCode}\n` : ""}${productId ? `Product ID: ${productId}\n` : ""}Please advise on the price.`
-    );
-  }, [title, searchCode, productId]);
-
-  const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${whatsappMessage}`;
+  const whatsappUrl = useMemo(
+    () => buildSingleProductUrl(title, searchCode, productId),
+    [title, searchCode, productId]
+  );
 
   const handleShare = useCallback(() => {
     if (navigator.share) {
@@ -152,6 +149,24 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
             >
               <ShareIcon />
               <span>{t("share")}</span>
+            </button>
+
+            {/* Add to Cart (D6 negotiation-commerce) */}
+            <button
+              onClick={() => {
+                if (!product) return;
+                addItem(product);
+                showToast("Added to cart");
+              }}
+              className="flex items-center gap-1.5 px-4 py-1.5 bg-black text-white rounded-full text-[13px] font-medium hover:bg-gray-800 transition-colors shadow-sm cursor-pointer"
+              aria-label="Add to cart"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="9" cy="21" r="1" />
+                <circle cx="20" cy="21" r="1" />
+                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+              </svg>
+              <span>Add to Cart</span>
             </button>
 
             {/* Consulting Price / WhatsApp Button */}

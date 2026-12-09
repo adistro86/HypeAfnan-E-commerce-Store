@@ -1,15 +1,17 @@
 "use client";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
 import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { createClient } from "../lib/supabase/client";
+import type { User } from "@supabase/supabase-js";
 import { useAppContext } from "../context/AppContext";
 
 interface ProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
-  user: any;
-  onUserUpdate: (updatedUser: any) => void;
+  user: User | null;
+  onUserUpdate: (updatedUser: User) => void;
 }
 
 export default function ProfileModal({
@@ -18,6 +20,7 @@ export default function ProfileModal({
   user,
   onUserUpdate,
 }: ProfileModalProps) {
+  useEscapeKey(isOpen && !!user, onClose);
   const { showToast } = useAppContext();
   const supabase = createClient();
 
@@ -33,8 +36,13 @@ export default function ProfileModal({
 
   useEffect(() => {
     if (user) {
+      /* eslint-disable react-hooks/set-state-in-effect -- deliberate prop-to-state sync:
+         name/avatar are editable form fields seeded from the user profile when it changes.
+         The React-Compiler-safe alternative (key-based remount) changes component
+         lifecycle; deferred to Phase 3 redesign testing. */
       setName(user.user_metadata?.full_name || user.email?.split("@")[0] || "");
       setAvatarUrl(user.user_metadata?.avatar_url || "");
+      /* eslint-enable react-hooks/set-state-in-effect */
     }
   }, [user]);
 
@@ -120,7 +128,7 @@ export default function ProfileModal({
       } else {
         console.warn("Storage upload notice:", uploadError.message);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("Avatar error:", err);
       showToast("Failed to process image");
     }
@@ -143,9 +151,9 @@ export default function ProfileModal({
       showToast("Profile updated successfully!");
       setIsEditingName(false);
       onClose();
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      showToast(err.message || "Failed to update profile");
+      showToast(err instanceof Error ? err.message : "Failed to update profile");
     } finally {
       setLoading(false);
     }
@@ -170,9 +178,9 @@ export default function ProfileModal({
       showToast("Password changed successfully!");
       setShowPasswordChange(false);
       setNewPassword("");
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      showToast(err.message || "Failed to change password");
+      showToast(err instanceof Error ? err.message : "Failed to change password");
     } finally {
       setPasswordLoading(false);
     }

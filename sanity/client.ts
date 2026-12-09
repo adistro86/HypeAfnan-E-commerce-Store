@@ -4,7 +4,7 @@ export const sanityClient = createClient({
   projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID || "1660070g",
   dataset: process.env.NEXT_PUBLIC_SANITY_DATASET || "production",
   apiVersion: '2024-08-13',
-  useCdn: false, // false = always fresh data, no CDN delay
+  useCdn: true, // Sanity's CDN (~60s staleness) — page-level ISR controls freshness now
 })
 
 export async function getSanityProducts() {
@@ -15,5 +15,11 @@ export async function getSanityProducts() {
     subCategory,
     "images": images[].asset->url
   }`
-  return sanityClient.fetch(query, {}, { cache: 'no-store' })
+  // No cache: 'no-store' — it opted entire routes out of ISR, forcing per-request
+  // SSR for every page that touched Sanity (root cause of the Nov 2026 bandwidth
+  // incident's uncached homepage). Page revalidate segments now control freshness.
+  // Tagged data cache (1h TTL + webhook purge via /api/revalidate): Sanity API is
+  // hit once per hour instead of on every request, and publishing in the Studio
+  // takes effect immediately via revalidateTag('sanity-products').
+  return sanityClient.fetch(query, {}, { next: { revalidate: 3600, tags: ['sanity-products'] } })
 }

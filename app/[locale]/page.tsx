@@ -1,72 +1,80 @@
 import Image from "next/image";
-import { getTranslations } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import HomeClient from "../components/HomeClient";
 import { getAllProducts } from "../lib/getProducts";
 import { getSanityProducts } from "../../sanity/client";
-import type { Product } from "../components/ProductGrid";
+import type { Product } from "../types/product";
+import { PROMO_CARD, isB2Product, rotateForDay } from "../lib/catalog";
 
 // Regenerate this page every 1 hour to pick up new Sanity products while saving function invocations
 export const revalidate = 3600;
 
 const PAGE_LIMIT = 300;
 
-export default async function Home() {
-  const t = await getTranslations("contactBanner");
+export default async function Home({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+
   const tHero = await getTranslations("hero");
 
   // Fetch Sanity products server-side
   let sanityProducts: Product[] = [];
   try {
-    const raw = await getSanityProducts();
-    sanityProducts = (raw || []).map((p: any) => ({
+    const raw: { _id: string; searchCode?: string; category?: string; subCategory?: string; images?: string[] }[] | null = await getSanityProducts();
+    sanityProducts = (raw || []).map((p) => ({
       id: `sanity_${p._id}`,
       goodsId: `sanity_${p._id}`,
       searchCode: p.searchCode,
       category: p.category,
       subCategory: p.subCategory,
-      coverImage: p.images?.[0] || null,
+      coverImage: p.images?.[0] ?? undefined,
       images: p.images || [],
       _fromSanity: true,
     }));
-  } catch {
-    // Sanity unavailable — continue with JSON products only
+  } catch (e) {
+    // Sanity unavailable — degrade to JSON products, but LOG it:
+    // a silently-broken integration must be visible in prod logs
+    console.error("Sanity fetch failed on homepage, serving JSON products only:", e);
   }
 
-  // JSON products
-  const jsonProducts = getAllProducts() as Product[];
+  // JSON products (canonical type — no cast needed anymore)
+  const jsonProducts: Product[] = getAllProducts();
   const total = sanityProducts.length + jsonProducts.length;
 
-  // Create a hardcoded promo card that will always be pinned to the front
-  const hardcodedPromoCard = {
-    id: "promo-card-hero",
-    goodsId: "promo-card-hero",
-    title: "HYPEAFNAN",
-    coverImage: "SimpleHeroSection",
-    images: ["/images/Firstproductbg.jpeg"],
-    isPromo: true,
-  };
-
-  // Keep the promo card pinned — rotate the rest daily
-  // Exclude Backblaze-hosted products (LP clothes, etc.) from the homepage so B2 bandwidth
-  // is only consumed by users who explicitly browse those categories.
-  const promoCard = hardcodedPromoCard;
-  const isB2Product = (p: Product) => {
-    const c = p.coverImage || "";
-    return c.includes("backblazeb2.com") || c.includes("workers.dev");
-  };
+  // Keep the promo card pinned (shared definition) — rotate the rest daily.
+  // Exclude Backblaze-hosted products (LP clothes, etc.) so B2 bandwidth is only
+  // consumed by users who explicitly browse those categories.
   const restProducts = [...sanityProducts, ...jsonProducts].filter((p) => !isB2Product(p));
-  
-  const dayNumber = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
-  const startIdx = (dayNumber * (PAGE_LIMIT - 1)) % restProducts.length;
-  const slice1 = restProducts.slice(startIdx, startIdx + PAGE_LIMIT - 1);
-  // Wrap around if we hit the end of the list
-  const slice2 = slice1.length < PAGE_LIMIT - 1
-    ? restProducts.slice(0, (PAGE_LIMIT - 1) - slice1.length)
-    : [];
-  const initialProducts = [promoCard, ...slice1, ...slice2];
+
+  // Same rotation primitive the API pages slice from — homepage and feed stay aligned
+  const rotated = rotateForDay(restProducts, PAGE_LIMIT);
+  const initialProducts: Product[] = [PROMO_CARD, ...rotated.slice(0, PAGE_LIMIT - 1)];
+
+  const websiteJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "HypeAfnan",
+    url: "https://www.hypeafnan.com",
+    potentialAction: {
+      "@type": "SearchAction",
+      target: "https://www.hypeafnan.com/${locale}/search?search={search_term_string}",
+      "query-input": "required name=search_term_string",
+    },
+  };
 
   return (
     <main className="flex flex-col items-center w-full">
+      {/* Site structured data + search-action (zero schema.org before) */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(websiteJsonLd).replace(/</g, "\u003c"),
+        }}
+      />
       {/* Hero Section */}
       <section className="w-full max-w-300 mx-auto px-4 sm:px-6 lg:px-8 pt-0 pb-4">
         <div className="relative w-full aspect-4/5 sm:aspect-4/3 md:aspect-3/2 lg:aspect-video rounded-md overflow-hidden bg-black text-white">

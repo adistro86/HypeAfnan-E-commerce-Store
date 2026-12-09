@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
+import { setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
 import RouteProgressBar from "../components/RouteProgressBar";
 import LayoutWrapper from "../components/LayoutWrapper";
+import CartDrawer from "../components/CartDrawer";
 import { AppProvider } from "../context/AppContext";
+import { CartProvider } from "../context/CartContext";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -84,6 +87,10 @@ export default async function LocaleLayout({
     notFound();
   }
 
+  // Enables static rendering for locale pages (next-intl requirement) —
+  // without this, every [locale] page opts into dynamic rendering
+  setRequestLocale(locale);
+
   const messages = (await import(`../../messages/${locale}.json`)).default;
 
   return (
@@ -100,10 +107,13 @@ export default async function LocaleLayout({
       <body className="min-h-full flex flex-col">
         <NextIntlClientProvider locale={locale} messages={messages}>
           <AppProvider>
-            <RouteProgressBar />
-            <LayoutWrapper>
-              {children}
-            </LayoutWrapper>
+            <CartProvider>
+              <RouteProgressBar />
+              <LayoutWrapper>
+                {children}
+              </LayoutWrapper>
+              <CartDrawer />
+            </CartProvider>
           </AppProvider>
         </NextIntlClientProvider>
       </body>
