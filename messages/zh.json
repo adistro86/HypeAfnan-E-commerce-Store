@@ -44,7 +44,8 @@
       "neverShared": "未分享",
       "shared": "已分享",
       "reset": "重置",
-      "confirm": "确定"
+      "confirm": "确定",
+      "save": "保存"
     }
   },
   "hero": {

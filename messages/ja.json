@@ -44,7 +44,8 @@
       "neverShared": "未共有",
       "shared": "共有済み",
       "reset": "リセット",
-      "confirm": "確認"
+      "confirm": "確認",
+      "save": "保存"
     }
   },
   "hero": {

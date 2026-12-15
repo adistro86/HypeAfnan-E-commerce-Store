@@ -81,7 +81,7 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
     triggerFilterChange({ startDate: "", endDate: "", timeFrame: "", share: "" });
   };
 
-  const handleConfirm = () => {
+  const handleSave = () => {
     setIsFilterOpen(false);
     triggerFilterChange();
   };
@@ -260,10 +260,10 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
                 {t("drawer.reset")}
               </button>
               <button
-                onClick={handleConfirm}
+                onClick={handleSave}
                 className="w-full py-3.5 bg-[#38c172] hover:bg-[#2dce89] text-white font-medium rounded-xl text-[14.5px] border-none cursor-pointer transition-colors"
               >
-                {t("drawer.confirm")}
+                {t("drawer.save")}
               </button>
             </div>
           </div>

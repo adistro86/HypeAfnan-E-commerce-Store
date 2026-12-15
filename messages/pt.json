@@ -44,7 +44,8 @@
       "neverShared": "Nunca compartilhado",
       "shared": "Compartilhado",
       "reset": "Redefinir",
-      "confirm": "Confirmar"
+      "confirm": "Confirmar",
+      "save": "Salvar"
     }
   },
   "hero": {
