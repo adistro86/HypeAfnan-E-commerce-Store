@@ -37,6 +37,7 @@ const index = products.map(p => {
     coverImage:  p.coverImage,
     shopId:      p.shopId,
     timestamp:   p.timestamp,
+    createdAt:   p.createdAt,
     tagId:       tag.tagId   || p.tagId   || null,
     tagName:     tag.tagName || p.tagName || null,
     groupName:   tag.groupName || p.groupName || null,

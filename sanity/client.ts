@@ -10,6 +10,7 @@ export const sanityClient = createClient({
 export async function getSanityProducts() {
   const query = `*[_type == "product"]{
     _id,
+    _createdAt,
     searchCode,
     category,
     subCategory,

@@ -3,6 +3,12 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import ProductGrid, { Product } from "../../components/ProductGrid";
+import FilterBar, { type FilterValues, type TabType } from "../../components/FilterBar";
+import {
+  EMPTY_LISTING_FILTERS,
+  listingFiltersDiffer,
+  type ListingDateFilters,
+} from "../../lib/dateFilter";
 
 const IOSSpinner = () => (
   <svg className="animate-spin w-5 h-5 text-[#a3a8b5]" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -37,8 +43,14 @@ export default function SearchPage() {
   const tagId = searchParams.get("tagId") || "";
   const tagName = searchParams.get("tagName") || "";
 
+  const [activeCategory, setActiveCategory] = useState<TabType>("all");
+  const [appliedFilters, setAppliedFilters] = useState<ListingDateFilters>(EMPTY_LISTING_FILTERS);
+  const [filterVersion, setFilterVersion] = useState(0);
+  const filtersRef = useRef<ListingDateFilters>(EMPTY_LISTING_FILTERS);
+  const categoryRef = useRef<TabType>("all");
+
   // Stable key that uniquely identifies this search/category view
-  const searchKey = `${initialQuery}||${groupName}||${tagId}||${tagName}`;
+  const searchKey = `${initialQuery}||${groupName}||${tagId}||${tagName}||${activeCategory}||${appliedFilters.startDate}||${appliedFilters.endDate}`;
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
@@ -146,7 +158,11 @@ export default function SearchPage() {
       return;
     }
 
-    if (!initialQuery && !groupName && !tagId && !tagName) {
+    if (
+      !initialQuery && !groupName && !tagId && !tagName &&
+      categoryRef.current === "all" &&
+      !filtersRef.current.startDate && !filtersRef.current.endDate
+    ) {
       setProducts([]);
       setSearched(false);
       setLoading(false);
@@ -170,6 +186,10 @@ export default function SearchPage() {
         if (tagId) urlParams.set("tagId", tagId);
         if (tagName) urlParams.set("tagName", tagName);
         if (groupName) urlParams.set("groupName", groupName);
+        if (categoryRef.current !== "all") urlParams.set("category", categoryRef.current);
+        if (filtersRef.current.startDate) urlParams.set("startDate", filtersRef.current.startDate);
+        if (filtersRef.current.endDate) urlParams.set("endDate", filtersRef.current.endDate);
+        urlParams.set("tzOffset", String(filtersRef.current.tzOffset));
         urlParams.set("limit", "150");
         urlParams.set("page", "1");
         urlParams.set("_t", Date.now().toString()); // Bypass browser cache
@@ -201,7 +221,7 @@ export default function SearchPage() {
     }
 
     loadCategoryProducts();
-  }, [initialQuery, groupName, tagId, tagName, locale, router]);
+  }, [initialQuery, groupName, tagId, tagName, locale, router, filterVersion]);
 
   // --- Called by ProductGrid right before navigating to a product ---
   const saveScrollSnapshot = useCallback(() => {
@@ -246,6 +266,10 @@ export default function SearchPage() {
       if (tagId) urlParams.set("tagId", tagId);
       if (tagName) urlParams.set("tagName", tagName);
       if (groupName) urlParams.set("groupName", groupName);
+      if (categoryRef.current !== "all") urlParams.set("category", categoryRef.current);
+      if (filtersRef.current.startDate) urlParams.set("startDate", filtersRef.current.startDate);
+      if (filtersRef.current.endDate) urlParams.set("endDate", filtersRef.current.endDate);
+      urlParams.set("tzOffset", String(filtersRef.current.tzOffset));
       urlParams.set("limit", "150");
       urlParams.set("page", nextPage.toString());
       urlParams.set("_t", Date.now().toString());
@@ -264,8 +288,34 @@ export default function SearchPage() {
     }
   };
 
+  const handleFilterChange = useCallback((filters: FilterValues) => {
+    const nextFilters: ListingDateFilters = {
+      startDate: filters.startDate,
+      endDate: filters.endDate,
+      timeFrame: filters.timeFrame,
+      tzOffset: filters.tzOffset,
+    };
+    const filtersChanged = listingFiltersDiffer(filtersRef.current, nextFilters);
+    const categoryChanged = filters.category !== categoryRef.current;
+
+    filtersRef.current = nextFilters;
+    setAppliedFilters(nextFilters);
+    if (categoryChanged) {
+      categoryRef.current = filters.category;
+      setActiveCategory(filters.category);
+    }
+
+    if (filtersChanged || categoryChanged) {
+      setProducts([]);
+      setPage(1);
+      setHasMore(false);
+      setFilterVersion((version) => version + 1);
+    }
+  }, []);
+
   return (
     <div className="min-h-screen bg-white">
+      <FilterBar onFilterChange={handleFilterChange} />
       <main className="max-w-360 mx-auto py-6" style={{ visibility: isScrollRestoring ? 'hidden' : 'visible' }}>
         {loading && (
           <div className="flex flex-col items-center justify-center py-20 gap-3">

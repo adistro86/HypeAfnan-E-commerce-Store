@@ -1,7 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import FilterBar from "./FilterBar";
+import FilterBar, { type FilterValues } from "./FilterBar";
+import {
+  EMPTY_LISTING_FILTERS,
+  listingFiltersDiffer,
+  type ListingDateFilters,
+} from "../lib/dateFilter";
 import ProductGrid from "./ProductGrid";
 import type { Product } from "./ProductGrid";
 
@@ -27,14 +32,29 @@ export default function HomeClient({ initialProducts, initialTotal }: HomeClient
   const [hasMore, setHasMore] = useState(initialProducts.length < initialTotal);
   const observerTarget = useRef<HTMLDivElement>(null);
   const isFetching = useRef(false);
+  const filtersRef = useRef<ListingDateFilters>(EMPTY_LISTING_FILTERS);
 
-  const fetchPage = useCallback(async (pageNum: number, category: string, reset = false, search = "") => {
+  const fetchPage = useCallback(async (
+    pageNum: number,
+    category: string,
+    reset = false,
+    search = "",
+    filters: ListingDateFilters = filtersRef.current
+  ) => {
     if (isFetching.current) return;
     isFetching.current = true;
     setLoading(true);
     try {
-      const searchUrlParam = search ? `&search=${encodeURIComponent(search)}` : "";
-      const res = await fetch(`/api/products?page=${pageNum}&limit=${PAGE_LIMIT}&category=${category}${searchUrlParam}`);
+      const params = new URLSearchParams({
+        page: String(pageNum),
+        limit: String(PAGE_LIMIT),
+        category,
+      });
+      if (search) params.set("search", search);
+      if (filters.startDate) params.set("startDate", filters.startDate);
+      if (filters.endDate) params.set("endDate", filters.endDate);
+      params.set("tzOffset", String(filters.tzOffset));
+      const res = await fetch(`/api/products?${params.toString()}`);
       if (!res.ok) throw new Error("Failed to fetch");
       const data = await res.json();
       setProducts((prev) => (reset ? data.products : [...prev, ...data.products]));
@@ -56,29 +76,32 @@ export default function HomeClient({ initialProducts, initialTotal }: HomeClient
     setProducts([]);
     // Delay fetch until after render so state is flushed
     const id = setTimeout(() => {
-      if (active) fetchPage(1, activeCategory, true, searchQuery);
+      if (active) fetchPage(1, activeCategory, true, searchQuery, filtersRef.current);
     }, 0);
     return () => { active = false; clearTimeout(id); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery]);
 
-  const handleFilterChange = useCallback((filters: {
-    category: string;
-    viewMode: "grid" | "list";
-    startDate: string;
-    endDate: string;
-    timeFrame: string;
-    share: string;
-  }) => {
+  const handleFilterChange = useCallback((filters: FilterValues) => {
     setViewMode(filters.viewMode);
 
-    if (filters.category !== activeCategory) {
-      setActiveCategory(filters.category);
+    const nextFilters: ListingDateFilters = {
+      startDate: filters.startDate,
+      endDate: filters.endDate,
+      timeFrame: filters.timeFrame,
+      tzOffset: filters.tzOffset,
+    };
+    const filtersChanged = listingFiltersDiffer(filtersRef.current, nextFilters);
+    const categoryChanged = filters.category !== activeCategory;
+    filtersRef.current = nextFilters;
+
+    if (filtersChanged || categoryChanged) {
+      if (categoryChanged) setActiveCategory(filters.category);
       setPage(1);
       setProducts([]);
-      fetchPage(1, filters.category, true);
+      fetchPage(1, filters.category, true, searchQuery, nextFilters);
     }
-  }, [activeCategory, fetchPage]);
+  }, [activeCategory, fetchPage, searchQuery]);
 
   // Infinite scroll: load next page when sentinel comes into view
   useEffect(() => {
@@ -87,7 +110,7 @@ export default function HomeClient({ initialProducts, initialTotal }: HomeClient
         if (entries[0].isIntersecting && hasMore && !isFetching.current) {
           setPage((prev) => {
             const next = prev + 1;
-            fetchPage(next, activeCategory, false, searchQuery);
+            fetchPage(next, activeCategory, false, searchQuery, filtersRef.current);
             return next;
           });
         }

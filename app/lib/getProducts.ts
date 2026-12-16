@@ -1,6 +1,9 @@
 // force reload 7
 import path from "path";
 import fs from "fs";
+import productDates from "../data/product_dates.json";
+
+const createdAtByProduct = productDates as Record<string, string>;
 
 export type Product = {
   id?: string;
@@ -51,6 +54,11 @@ function applyCdn(p: Product): Product {
   };
 }
 
+function applyImportDate(p: Product): Product {
+  const createdAt = p.createdAt || createdAtByProduct[p.goodsId || p.id || ""];
+  return createdAt ? { ...p, createdAt } : p;
+}
+
 /**
  * Returns lean products for listing (id, title, coverImage, category only).
  * Uses products_index.json (4.5MB) — much faster cold starts than products.json (24.7MB).
@@ -73,14 +81,14 @@ export function getAllProducts(): Product[] {
     const raw = fs.readFileSync(file, "utf-8");
     const data = JSON.parse(raw);
     const rawProducts = (data.products || []) as Product[];
-    cachedIndex = rawProducts.map(applyCdn);
+    cachedIndex = rawProducts.map((p) => applyImportDate(applyCdn(p)));
     cachedIndexMtime = mtime;
   } catch {
     // Fallback to full products.json if index is unreadable
     const raw = fs.readFileSync(fallbackFile, "utf-8");
     const data = JSON.parse(raw);
     const rawProducts = (data.products || []) as Product[];
-    cachedIndex = rawProducts.map(applyCdn);
+    cachedIndex = rawProducts.map((p) => applyImportDate(applyCdn(p)));
     cachedIndexMtime = mtime;
   }
   return cachedIndex!;

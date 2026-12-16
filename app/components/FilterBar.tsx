@@ -3,18 +3,21 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
+import { getTimeFrameRange } from "../lib/dateFilter";
 
-type TabType = "all" | "new" | "video" | "photos";
+export type TabType = "all" | "new" | "video" | "photos";
+
+export type FilterValues = {
+  category: TabType;
+  viewMode: "grid" | "list";
+  startDate: string;
+  endDate: string;
+  timeFrame: string;
+  tzOffset: number;
+};
 
 interface FilterBarProps {
-  onFilterChange?: (filters: {
-    category: TabType;
-    viewMode: "grid" | "list";
-    startDate: string;
-    endDate: string;
-    timeFrame: string;
-    share: string;
-  }) => void;
+  onFilterChange?: (filters: FilterValues) => void;
 }
 
 const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarProps) {
@@ -29,7 +32,6 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [selectedTimeFrame, setSelectedTimeFrame] = useState<string>("");
-  const [selectedShare, setSelectedShare] = useState<string>("");
 
   useEffect(() => {
     setIsMounted(true);
@@ -60,19 +62,18 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
     { key: "lastYear", label: t("drawer.lastYear") },
   ];
 
-  const shareOptions = [
-    { key: "neverShared", label: t("drawer.neverShared") },
-    { key: "shared", label: t("drawer.shared") },
-  ];
+  const triggerFilterChange = (overrides: Partial<FilterValues> = {}) => {
+    const range = selectedTimeFrame
+      ? getTimeFrameRange(selectedTimeFrame)
+      : { startDate, endDate };
 
-  const triggerFilterChange = (overrides = {}) => {
     onFilterChange?.({
       category: activeTab,
       viewMode,
-      startDate,
-      endDate,
+      startDate: range.startDate,
+      endDate: range.endDate,
       timeFrame: selectedTimeFrame,
-      share: selectedShare,
+      tzOffset: -new Date().getTimezoneOffset(),
       ...overrides,
     });
   };
@@ -92,8 +93,7 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
     setStartDate("");
     setEndDate("");
     setSelectedTimeFrame("");
-    setSelectedShare("");
-    triggerFilterChange({ startDate: "", endDate: "", timeFrame: "", share: "" });
+    triggerFilterChange({ startDate: "", endDate: "", timeFrame: "" });
   };
 
   const handleSave = () => {
@@ -198,7 +198,7 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
             >
               <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
             </svg>
-            {(selectedTimeFrame || selectedShare || startDate || endDate) && (
+            {(selectedTimeFrame || startDate || endDate) && (
               <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#38c172] rounded-full border border-white" />
             )}
           </button>
@@ -264,29 +264,6 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
                           key={key}
                           onClick={() => handleTimeFrameChange(key)}
                           className={`py-3 px-2.5 rounded-full text-[13px] transition-colors cursor-pointer ${
-                            isSelected
-                              ? "bg-[#38c172] text-white font-medium border border-[#38c172]"
-                              : "bg-[#f9fafb] text-[#374151] hover:bg-[#f3f4f6] border border-[#e5e7eb]"
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Share Section */}
-                <div className="flex flex-col gap-3 pt-4 border-t border-[#f3f4f6]">
-                  <h4 className="text-[14px] font-bold text-[#111827] m-0">{t("drawer.share")}</h4>
-                  <div className="flex gap-2.5">
-                    {shareOptions.map(({ key, label }) => {
-                      const isSelected = selectedShare === key;
-                      return (
-                        <button
-                          key={key}
-                          onClick={() => setSelectedShare(isSelected ? "" : key)}
-                          className={`py-3 px-5 rounded-full text-[13px] transition-colors cursor-pointer ${
                             isSelected
                               ? "bg-[#38c172] text-white font-medium border border-[#38c172]"
                               : "bg-[#f9fafb] text-[#374151] hover:bg-[#f3f4f6] border border-[#e5e7eb]"

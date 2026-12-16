@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 //export const revalidate = 0; // force fresh reads - Aditya 24/11/2027
 export const revalidate = 600;
 import { getAllProducts } from "../../lib/getProducts";
+import { filterByDateRange, parseDateRange } from "../../lib/dateFilter";
 import productTagsData from "../../data/product_tags.json";
 import tagMapData from "../../data/tag_map.json";
 import { getSanityProducts } from "../../../sanity/client";
@@ -26,6 +27,11 @@ export async function GET(req: NextRequest) {
   const tagId = searchParams.get("tagId") || "";
   const tagName = (searchParams.get("tagName") || "").trim().toLowerCase();
   const groupName = (searchParams.get("groupName") || "").trim().toLowerCase();
+  const dateRange = parseDateRange(searchParams.get("startDate"), searchParams.get("endDate"));
+  const parsedOffset = parseInt(searchParams.get("tzOffset") || "0", 10);
+  const tzOffset = Number.isFinite(parsedOffset)
+    ? Math.min(840, Math.max(-720, parsedOffset))
+    : 0;
 
   let sanityProducts: any[] = [];
   try {
@@ -36,6 +42,7 @@ export async function GET(req: NextRequest) {
       searchCode: p.searchCode,
       category: p.category,
       subCategory: p.subCategory,
+      createdAt: p._createdAt,
       coverImage: p.images?.[0] || null,
       images: p.images || [],
       timestamp: Date.now(), // Always sort Sanity products to the top
@@ -172,9 +179,10 @@ export async function GET(req: NextRequest) {
     );
 
     if (exactCodeMatches.length > 0) {
+      const matches = filterByDateRange(exactCodeMatches, dateRange, tzOffset);
       // Return all exact matches — client redirects only if there's exactly 1
       return NextResponse.json(
-        { products: exactCodeMatches, total: exactCodeMatches.length, page: 1, limit, totalPages: 1, exactMatch: true },
+        { products: matches, total: matches.length, page: 1, limit, totalPages: 1, exactMatch: true },
         { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } }
       );
     }
@@ -187,6 +195,8 @@ export async function GET(req: NextRequest) {
         (p.category || "").toLowerCase().includes(search)
     );
   }
+
+  filtered = filterByDateRange(filtered, dateRange, tzOffset);
 
   const total = filtered.length;
   const totalPages = Math.ceil(total / limit);
