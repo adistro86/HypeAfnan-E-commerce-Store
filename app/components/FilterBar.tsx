@@ -86,6 +86,24 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
     triggerFilterChange();
   };
 
+  const openDatePicker = (event: React.MouseEvent<HTMLInputElement>) => {
+    try {
+      event.currentTarget.showPicker?.();
+    } catch {
+      return;
+    }
+  };
+
+  const handleStartDateChange = (value: string) => {
+    setStartDate(value);
+    if (endDate && value > endDate) setEndDate("");
+  };
+
+  const handleEndDateChange = (value: string) => {
+    if (startDate && value < startDate) return;
+    setEndDate(value);
+  };
+
   return (
     <div className="w-full px-5 sm:px-8 py-4">
       {/* Navigation and Action Icons Bar */}
@@ -165,10 +183,10 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
       {isFilterOpen && (
         <div className="fixed inset-0 z-1000 flex justify-end bg-black/40 transition-opacity">
           <div className="absolute inset-0" onClick={() => setIsFilterOpen(false)} />
-          <div className="relative w-full max-w-105 h-full bg-white shadow-2xl flex flex-col justify-between z-10 animate-in slide-in-from-right duration-300 border-l border-[#e5e7eb]">
+          <div className="relative w-full max-w-105 h-full bg-white shadow-2xl flex flex-col z-10 animate-in slide-in-from-right duration-300 border-l border-[#e5e7eb]">
             {/* Drawer Header */}
-            <div>
-              <div className="relative flex items-center justify-between p-5 border-b border-[#f3f4f6]">
+            <div className="flex flex-col flex-1 min-h-0">
+              <div className="relative flex items-center justify-between p-5 border-b border-[#f3f4f6] shrink-0">
                 <button
                   onClick={() => setIsFilterOpen(false)}
                   className="bg-transparent border-none cursor-pointer text-[#374151] hover:text-black p-1 transition-colors"
@@ -185,25 +203,30 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
               </div>
 
               {/* Drawer Body */}
-              <div className="p-6 flex flex-col gap-6 overflow-y-auto">
+              <div className="p-6 flex flex-col gap-6 overflow-y-auto flex-1 min-h-0">
                 {/* Time Frame Section */}
                 <div className="flex flex-col gap-3">
                   <h4 className="text-[14px] font-bold text-[#111827] m-0">{t("drawer.timeFrame")}</h4>
                   <div className="flex items-center gap-3">
                     <input
-                      type="text"
-                      placeholder={t("drawer.startDate")}
+                      type="date"
+                      aria-label={t("drawer.startDate")}
+                      title={t("drawer.startDate")}
                       value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full px-4 py-3 bg-[#f9fafb] border border-[#e5e7eb] rounded-full text-[13.5px] text-center text-[#374151] placeholder-[#9ca3af] focus:outline-none focus:ring-1 focus:ring-[#38c172] focus:border-[#38c172]"
+                      onChange={(e) => handleStartDateChange(e.target.value)}
+                      onClick={openDatePicker}
+                      className="date-field w-full px-4 py-3 bg-[#f9fafb] border border-[#e5e7eb] rounded-full text-[13.5px] text-center text-[#374151] focus:outline-none focus:ring-1 focus:ring-[#38c172] focus:border-[#38c172]"
                     />
                     <span className="text-[#9ca3af] font-medium">-</span>
                     <input
-                      type="text"
-                      placeholder={t("drawer.endDate")}
+                      type="date"
+                      aria-label={t("drawer.endDate")}
+                      title={t("drawer.endDate")}
                       value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full px-4 py-3 bg-[#f9fafb] border border-[#e5e7eb] rounded-full text-[13.5px] text-center text-[#374151] placeholder-[#9ca3af] focus:outline-none focus:ring-1 focus:ring-[#38c172] focus:border-[#38c172]"
+                      min={startDate || undefined}
+                      onChange={(e) => handleEndDateChange(e.target.value)}
+                      onClick={openDatePicker}
+                      className="date-field w-full px-4 py-3 bg-[#f9fafb] border border-[#e5e7eb] rounded-full text-[13.5px] text-center text-[#374151] focus:outline-none focus:ring-1 focus:ring-[#38c172] focus:border-[#38c172]"
                     />
                   </div>
                   <div className="grid grid-cols-3 gap-2.5 mt-1">
@@ -252,7 +275,7 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
             </div>
 
             {/* Drawer Footer */}
-            <div className="p-5 bg-white border-t border-[#f3f4f6] grid grid-cols-2 gap-3">
+            <div className="p-5 bg-white border-t border-[#f3f4f6] grid grid-cols-2 gap-3 shrink-0">
               <button
                 onClick={handleReset}
                 className="w-full py-3.5 bg-[#f9fafb] text-[#374151] hover:bg-[#f3f4f6] font-medium rounded-xl text-[14.5px] border border-[#e5e7eb] cursor-pointer transition-colors"

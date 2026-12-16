@@ -62,3 +62,16 @@ button, a {
   -webkit-user-select: none;
   user-select: none;
 }
+
+.date-field {
+  color-scheme: light;
+}
+
+.date-field::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.date-field::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
