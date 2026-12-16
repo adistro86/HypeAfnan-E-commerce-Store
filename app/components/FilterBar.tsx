@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 
 type TabType = "all" | "new" | "video" | "photos";
@@ -21,6 +22,7 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
 
   const [activeTab, setActiveTab] = useState<TabType>("all");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
   // Filter state
@@ -28,6 +30,19 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
   const [endDate, setEndDate] = useState("");
   const [selectedTimeFrame, setSelectedTimeFrame] = useState<string>("");
   const [selectedShare, setSelectedShare] = useState<string>("");
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isFilterOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isFilterOpen]);
 
   const tabs: { key: TabType; label: string }[] = [
     { key: "all", label: t("tabs.all") },
@@ -180,9 +195,10 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
       </div>
 
       {/* Filter Right Slide-Over Drawer */}
-      {isFilterOpen && (
-        <div className="fixed inset-0 z-1000 flex justify-end bg-black/40 transition-opacity">
-          <div className="absolute inset-0" onClick={() => setIsFilterOpen(false)} />
+      {isFilterOpen && isMounted &&
+        createPortal(
+          <div className="fixed inset-0 z-[1000] flex justify-end bg-black/40 transition-opacity">
+            <div className="absolute inset-0" onClick={() => setIsFilterOpen(false)} />
           <div className="relative w-full max-w-105 h-full bg-white shadow-2xl flex flex-col z-10 animate-in slide-in-from-right duration-300 border-l border-[#e5e7eb]">
             {/* Drawer Header */}
             <div className="flex flex-col flex-1 min-h-0">
@@ -290,8 +306,9 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
               </button>
             </div>
           </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 });
