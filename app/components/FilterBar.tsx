@@ -109,14 +109,25 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
     }
   };
 
+  const handleTimeFrameChange = (key: string) => {
+    const next = selectedTimeFrame === key ? "" : key;
+    setSelectedTimeFrame(next);
+    if (next) {
+      setStartDate("");
+      setEndDate("");
+    }
+  };
+
   const handleStartDateChange = (value: string) => {
     setStartDate(value);
+    setSelectedTimeFrame("");
     if (endDate && value > endDate) setEndDate("");
   };
 
   const handleEndDateChange = (value: string) => {
     if (startDate && value < startDate) return;
     setEndDate(value);
+    setSelectedTimeFrame("");
   };
 
   return (
@@ -251,7 +262,7 @@ const FilterBar = React.memo(function FilterBar({ onFilterChange }: FilterBarPro
                       return (
                         <button
                           key={key}
-                          onClick={() => setSelectedTimeFrame(isSelected ? "" : key)}
+                          onClick={() => handleTimeFrameChange(key)}
                           className={`py-3 px-2.5 rounded-full text-[13px] transition-colors cursor-pointer ${
                             isSelected
                               ? "bg-[#38c172] text-white font-medium border border-[#38c172]"
