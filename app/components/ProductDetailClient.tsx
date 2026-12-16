@@ -7,12 +7,13 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import type { Product } from "./ProductGrid";
 import { useAppContext } from "../context/AppContext";
+import { useCart } from "../context/CartContext";
+import { buildSingleProductUrl } from "../lib/negotiate";
+import { trackEvent } from "../lib/analytics";
 
 interface ProductDetailClientProps {
   product: Product | null;
 }
-
-const WHATSAPP_NUMBER = "923199775990";
 
 function ShareIcon() {
   return (
@@ -42,9 +43,20 @@ function WhatsAppIcon() {
   );
 }
 
+function CartIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="9" cy="20" r="1" />
+      <circle cx="18" cy="20" r="1" />
+      <path d="M2 3h2.5l2.2 11.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.6L21 8H5.2" />
+    </svg>
+  );
+}
+
 export default function ProductDetailClient({ product }: ProductDetailClientProps) {
   const router = useRouter();
-  const { locale, copyToClipboard } = useAppContext();
+  const { locale, copyToClipboard, showToast } = useAppContext();
+  const { addItem } = useCart();
   const t = useTranslations("productDetail");
   // For dispatched videos: auto-start on the first MP4 slide instead of the JPG thumbnail
   const initialSlide = useMemo(() => {
@@ -100,13 +112,16 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
   const isPayment = (productId as string).startsWith("payment_");
   const imgFit = isPayment ? "object-contain" : "object-cover";
 
-  const whatsappMessage = useMemo(() => {
-    return encodeURIComponent(
-      `Hi, I'm interested in this product:\n${title ? `Name: ${title}\n` : ""}${searchCode ? `Search Code: ${searchCode}\n` : ""}${productId ? `Product ID: ${productId}\n` : ""}Please advise on the price.`
-    );
-  }, [title, searchCode, productId]);
+  const whatsappUrl = useMemo(
+    () => buildSingleProductUrl(title, searchCode, String(productId)),
+    [title, searchCode, productId]
+  );
 
-  const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${whatsappMessage}`;
+  const handleAddToCart = useCallback(() => {
+    if (!product) return;
+    addItem(product, 1);
+    showToast("Added to cart");
+  }, [product, addItem, showToast]);
 
   const handleShare = useCallback(() => {
     if (navigator.share) {
@@ -154,11 +169,23 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
               <span>{t("share")}</span>
             </button>
 
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={!product}
+              className="flex items-center gap-1.5 px-3 py-1.5 border border-[#38c172] text-[#38c172] rounded-full text-[12px] sm:text-[13px] font-medium hover:bg-[#38c172]/10 transition-colors bg-transparent cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+              aria-label="Add to cart"
+            >
+              <CartIcon />
+              <span className="hidden sm:inline">Add to Cart</span>
+            </button>
+
             {/* Consulting Price / WhatsApp Button */}
             <a
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => trackEvent({ name: "negotiate_single_product", productId: String(productId) })}
               className="flex items-center gap-1.5 px-4 py-1.5 bg-[#25D366] text-white rounded-full text-[13px] font-medium hover:bg-[#20b858] transition-colors no-underline shadow-sm"
             >
               <WhatsAppIcon />

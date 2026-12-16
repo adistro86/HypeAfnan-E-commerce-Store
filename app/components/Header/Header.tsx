@@ -12,6 +12,7 @@ import AuthModal from "../AuthModal";
 import ProfileModal from "../ProfileModal";
 import { createClient } from "../../lib/supabase/client";
 import { useAppContext } from "../../context/AppContext";
+import { useCart } from "../../context/CartContext";
 
 const LANGUAGES = [
   { code: "en", label: "English" },
@@ -36,6 +37,7 @@ function HeaderContent() {
   const isSearchPage = useMemo(() => (pathname || "").includes("/search"), [pathname]);
 
   const { showToast } = useAppContext();
+  const { count: cartCount, openCart } = useCart();
   const supabase = useMemo(() => createClient(), []);
   const [user, setUser] = useState<User | null>(null);
   const [openUserMenu, setOpenUserMenu] = useState(false);
@@ -155,6 +157,26 @@ function HeaderContent() {
     startTransition(() => router.push(`/${locale}/search?q=${encodeURIComponent(query)}`));
   }, [searchQuery, locale, router, startTransition]);
 
+  const cartButton = (
+    <button
+      type="button"
+      onClick={openCart}
+      className="relative flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gray-50 hover:bg-gray-100 border border-gray-200 cursor-pointer text-[#2d3748] shrink-0"
+      aria-label="Open cart"
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="9" cy="20" r="1" />
+        <circle cx="18" cy="20" r="1" />
+        <path d="M2 3h2.5l2.2 11.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.6L21 8H5.2" />
+      </svg>
+      {cartCount > 0 && (
+        <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#38c172] text-white text-[10px] font-semibold flex items-center justify-center border-2 border-white">
+          {cartCount > 99 ? "99+" : cartCount}
+        </span>
+      )}
+    </button>
+  );
+
   // If we are on the /search page, render the Szwego Search Header bar
   if (isSearchPage) {
     return (
@@ -188,8 +210,10 @@ function HeaderContent() {
               </span>
             </Link>
 
-            {/* Right: Globe Icon & Sign In Button */}
+            {/* Right: Cart, Globe Icon & Sign In Button */}
             <div className="flex items-center gap-3">
+              {cartButton}
+
               <div className="relative" ref={dropdownRef}>
                 <button
                   className="flex items-center justify-center bg-transparent border-none cursor-pointer transition-opacity duration-150 ease-in hover:opacity-70"
@@ -417,8 +441,10 @@ function HeaderContent() {
 
         {/* Right Section */}
         <div className="flex items-center gap-3 flex-1 justify-end">
-          {/* DESKTOP: Globe and Sign In */}
+          {/* DESKTOP: Cart, Globe and Sign In */}
           <div className="hidden sm:flex items-center gap-3">
+            {cartButton}
+
             <div className="relative" ref={dropdownRef}>
               <button
                 className="flex items-center justify-center bg-transparent border-none cursor-pointer transition-opacity duration-150 ease-in hover:opacity-70"
@@ -560,6 +586,8 @@ function HeaderContent() {
               </div>
             )}
           </div>
+
+          <div className="sm:hidden">{cartButton}</div>
 
           {/* MOBILE: Hamburger Menu */}
           <div className="sm:hidden relative" ref={mobileMenuRef}>
