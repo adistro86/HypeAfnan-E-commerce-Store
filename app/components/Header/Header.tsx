@@ -365,7 +365,7 @@ function HeaderContent() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search"
+                placeholder="What are you looking for?"
                 className="w-full pl-11 pr-4 py-3 bg-white border border-[#d1d5db] rounded-lg text-[15px] text-gray-800 placeholder-gray-400 outline-none focus:border-[#9ca3af] transition-all shadow-sm"
               />
               <div className="absolute left-3.5 text-gray-400">
@@ -405,14 +405,27 @@ function HeaderContent() {
 
           <Link
             href={`/${locale}/search`}
-            className="flex items-center gap-2.5 bg-transparent border-none cursor-pointer py-1.5 px-2 text-[#2d3748] text-[15px] font-normal leading-none whitespace-nowrap transition-opacity duration-150 ease-in hover:opacity-70 touch-manipulation min-w-11 min-h-11 justify-center sm:justify-start no-underline"
-            id="search-btn"
+            className="sm:hidden flex items-center gap-2.5 bg-transparent border-none cursor-pointer py-1.5 px-2 text-[#2d3748] text-[15px] font-normal leading-none whitespace-nowrap transition-opacity duration-150 ease-in hover:opacity-70 touch-manipulation min-w-11 min-h-11 justify-center no-underline"
+            id="search-btn-mobile"
+            aria-label={t("search")}
           >
             <SearchIcon />
-            <span className="hidden sm:inline-block text-[15px] font-normal text-[#2d3748] tracking-[-0.1px]">
-              {t("search")}
-            </span>
           </Link>
+
+          <form onSubmit={handleSearchSubmit} className="hidden sm:flex items-center w-full max-w-80">
+            <div className="relative flex items-center w-full">
+              <div className="absolute left-3 text-gray-400 pointer-events-none">
+                <SearchIcon />
+              </div>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="What are you looking for?"
+                className="w-full pl-10 pr-4 py-2.5 bg-[#f8f8f8] border border-[#e5e7eb] rounded-md text-[14px] text-gray-800 placeholder-gray-500 outline-none focus:border-[#9ca3af] focus:bg-white transition-all"
+              />
+            </div>
+          </form>
         </div>
 
         {/* Center Section - Logo & Brand */}
