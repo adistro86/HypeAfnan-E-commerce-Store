@@ -123,6 +123,14 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
     }
   }, [title, copyToClipboard]);
 
+  const goPrevImage = useCallback(() => {
+    setSelectedImageIdx((i) => (i - 1 + images.length) % images.length);
+  }, [images.length]);
+
+  const goNextImage = useCallback(() => {
+    setSelectedImageIdx((i) => (i + 1) % images.length);
+  }, [images.length]);
+
   return (
     <div className="min-h-screen bg-white relative flex justify-center pt-0 pb-10">
       <div className="w-full max-w-3xl mx-auto bg-white sm:rounded-2xl sm:shadow-2xl p-4 sm:p-8 animate-in zoom-in-95 duration-200">
@@ -136,7 +144,7 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
             <BackIcon />
           </button>
 
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="flex items-center justify-center gap-2 sm:gap-3 flex-1">
             <button
               onClick={handleShare}
               className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-300 rounded-full text-[12px] sm:text-[13px] text-gray-600 hover:bg-gray-50 transition-colors bg-transparent cursor-pointer shrink-0"
@@ -153,18 +161,18 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
                 className="gap-1.5 px-3 py-1.5 border border-gray-300 rounded-full text-[12px] sm:text-[13px] text-gray-600 hover:bg-gray-50 hover:text-red-500 aria-pressed:text-red-500 transition-colors shrink-0"
               />
             )}
-
-            {searchCode && (
-              <button
-                onClick={() => copyToClipboard(searchCode, "Search code copied!")}
-                className="text-[12px] sm:text-[13px] text-gray-600 hover:text-gray-900 transition-colors bg-transparent border border-gray-300 rounded-full px-3 py-1.5 cursor-pointer truncate max-w-[180px] sm:max-w-[260px]"
-                title="Click to copy search code"
-              >
-                <span className="font-medium">{t("searchCode")}: </span>
-                <span className="truncate">{searchCode}</span>
-              </button>
-            )}
           </div>
+
+          {searchCode ? (
+            <button
+              onClick={() => copyToClipboard(searchCode, "Search code copied!")}
+              className="text-[12px] sm:text-[13px] text-gray-600 hover:text-gray-900 transition-colors bg-transparent border border-gray-300 rounded-full px-3 py-1.5 cursor-pointer truncate max-w-[140px] sm:max-w-[240px] shrink-0"
+              title="Click to copy search code"
+            >
+              <span className="font-medium">{t("searchCode")}: </span>
+              <span className="truncate">{searchCode}</span>
+            </button>
+          ) : <div className="w-8 shrink-0" />}
         </div>
 
         {/* Images Gallery - horizontal scroll strip matching Szwego */}
@@ -173,13 +181,35 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
             {/* Main large image */}
             {isPayment ? (
               // Payment screenshots: full natural size, no cropping, no box
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={images[selectedImageIdx]}
-                alt={title || "payment"}
-                className="w-full h-auto block rounded-lg mb-2"
-                style={{ display: "block" }}
-              />
+              <div className="relative w-full mb-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={images[selectedImageIdx]}
+                  alt={title || "payment"}
+                  className="w-full h-auto block rounded-lg"
+                  style={{ display: "block" }}
+                />
+                {images.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={goPrevImage}
+                      aria-label="Previous image"
+                      className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center transition-colors cursor-pointer backdrop-blur-[1px]"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={goNextImage}
+                      aria-label="Next image"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center transition-colors cursor-pointer backdrop-blur-[1px]"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 6 15 12 9 18" /></svg>
+                    </button>
+                  </>
+                )}
+              </div>
             ) : (
               <div className="relative w-full bg-gray-100 overflow-hidden mb-2" style={{ aspectRatio: "1 / 1" }}>
                 {images[selectedImageIdx]?.includes('SimpleHeroSection') ? (
@@ -243,6 +273,26 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
                     />
                   )
                 )}
+                {images.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={goPrevImage}
+                      aria-label="Previous image"
+                      className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center transition-colors cursor-pointer backdrop-blur-[1px]"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={goNextImage}
+                      aria-label="Next image"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center transition-colors cursor-pointer backdrop-blur-[1px]"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 6 15 12 9 18" /></svg>
+                    </button>
+                  </>
+                )}
               </div>
             )}
 
@@ -282,7 +332,7 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
         )}
 
         {/* Details Section - matching Szwego */}
-        <div className="px-4 mt-4 pb-8">
+        <div className="px-4 mt-4 pb-2">
 
           {/* Category breadcrumb */}
           {product?.category && (
@@ -302,7 +352,7 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
         </div>
 
         {/* Bottom actions */}
-        <div className="px-4 py-6 border-t border-gray-100 flex items-center justify-center gap-3 flex-wrap">
+        <div className="px-4 pt-2 pb-5 flex items-center justify-center gap-3 flex-wrap">
           <button
             type="button"
             onClick={handleAddToCart}
