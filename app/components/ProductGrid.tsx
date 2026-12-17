@@ -4,6 +4,7 @@ import React, { useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useAppContext } from "../context/AppContext";
+import WishlistButton from "./WishlistButton";
 
 // ONE canonical Product type for the whole app (app/types/product.ts)
 export type { Product } from "../types/product";
@@ -120,36 +121,49 @@ const ProductGrid = React.memo(function ProductGrid({ products, viewMode = "grid
 
           if (viewMode === "list") {
             return (
-              <Link
+              <div
                 key={productId}
-                href={`/${locale}/product/${productId}`}
                 className="flex items-center gap-3 px-4 py-3 bg-white hover:bg-gray-50 transition-colors border-b border-gray-100"
-                onClick={() => onProductClick?.()}
               >
-                <div className="relative w-20 h-20 bg-gray-100 rounded shrink-0 overflow-hidden">
-                  {coverImg && (
-                    <Image
-                      src={coverImg}
-                      alt={title || "product"}
-                      fill
-                      sizes="80px"
-                      className="object-cover"
-                      loading="lazy"
-                      placeholder="blur"
-                      blurDataURL="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0iI2YzZjRmNiIvPjwvc3ZnPg=="
-                    />
-                  )}
+                <Link
+                  href={`/${locale}/product/${productId}`}
+                  onClick={() => onProductClick?.()}
+                  className="flex items-center gap-3 flex-1 min-w-0 no-underline"
+                >
+                  <div className="relative w-20 h-20 bg-gray-100 rounded shrink-0 overflow-hidden">
+                    {coverImg && (
+                      <Image
+                        src={coverImg}
+                        alt={title || "product"}
+                        fill
+                        sizes="80px"
+                        className="object-cover"
+                        loading="lazy"
+                        placeholder="blur"
+                        blurDataURL="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0iI2YzZjRmNiIvPjwvc3ZnPg=="
+                      />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    {title && <p className="text-sm text-gray-800 truncate">{title}</p>}
+                    {(product.searchCode || product.goodsCode) && (
+                      <p className="text-xs text-gray-400 mt-1">
+                        Code: {product.searchCode || product.goodsCode}
+                      </p>
+                    )}
+                  </div>
+                </Link>
+                <div className="flex items-center gap-2 text-gray-600 shrink-0">
+                  <WishlistButton product={product} size={16} className="w-7 h-7 rounded-full hover:bg-gray-100 hover:text-red-500" />
+                  <button
+                    onClick={(e) => handleShareProduct(e, title, productId)}
+                    className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-gray-100 hover:text-gray-900 cursor-pointer bg-transparent border-none text-gray-600"
+                    aria-label="Share product"
+                  >
+                    <ShareIcon />
+                  </button>
                 </div>
-                <div className="flex-1 min-w-0">
-                  {title && <p className="text-sm text-gray-800 truncate">{title}</p>}
-                  {(product.searchCode || product.goodsCode) && (
-                    <p className="text-xs text-gray-400 mt-1">
-                      Code: {product.searchCode || product.goodsCode}
-                    </p>
-                  )}
-                </div>
-                <ShareIcon />
-              </Link>
+              </div>
             );
           }
 
@@ -240,10 +254,15 @@ const ProductGrid = React.memo(function ProductGrid({ products, viewMode = "grid
                 </div>
               )}
 
-              {/* Share Icon - top right, matching Szwego */}
+              {/* Hover actions: wishlist heart at the top right, share beside it */}
+              <WishlistButton
+                product={product}
+                size={14}
+                className="absolute top-1.5 right-1.5 w-6 h-6 bg-white/80 rounded-full opacity-0 group-hover:opacity-100 max-sm:opacity-100 transition-opacity text-gray-600 hover:text-red-500 shadow-sm z-10"
+              />
               <button
                 onClick={(e) => handleShareProduct(e, title, productId)}
-                className="absolute top-1.5 right-1.5 w-6 h-6 bg-white/80 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-gray-600 hover:text-gray-900 shadow-sm"
+                className="absolute top-1.5 right-9 w-6 h-6 bg-white/80 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-gray-600 hover:text-gray-900 shadow-sm z-10"
                 aria-label="Share product"
               >
                 <ShareIcon />

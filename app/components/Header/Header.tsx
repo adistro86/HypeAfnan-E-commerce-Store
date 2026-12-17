@@ -9,6 +9,7 @@ import { useState, useRef, useEffect, useTransition, useCallback, useMemo, Suspe
 import { CategoryIcon, SearchIcon } from "../Icons";
 import CategoryModal from "../CategoryModal";
 import { useCart } from "../../context/CartContext";
+import { useWishlist } from "../../context/WishlistContext";
 import AuthModal from "../AuthModal";
 import ProfileModal from "../ProfileModal";
 import { createClient } from "../../lib/supabase/client";
@@ -37,6 +38,7 @@ function HeaderContent() {
 
   const { showToast } = useAppContext();
   const { count: cartCount, openCart } = useCart();
+  const { count: wishlistCount } = useWishlist();
   const supabase = useMemo(() => createClient(), []);
   const [user, setUser] = useState<User | null>(null);
   const [openUserMenu, setOpenUserMenu] = useState(false);
@@ -156,6 +158,23 @@ function HeaderContent() {
     </button>
   );
 
+  const wishlistButton = (
+    <Link
+      href={`/${locale}/wishlist`}
+      className="relative flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gray-50 hover:bg-gray-100 border border-gray-200 cursor-pointer text-[#2d3748] shrink-0"
+      aria-label={`Open wishlist${wishlistCount > 0 ? `, ${wishlistCount} items` : ""}`}
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21.2l7.7-7.7 1.1-1.1a5.5 5.5 0 0 0 0-7.8z" />
+      </svg>
+      {wishlistCount > 0 && (
+        <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-semibold flex items-center justify-center border-2 border-white">
+          {wishlistCount > 99 ? "99+" : wishlistCount}
+        </span>
+      )}
+    </Link>
+  );
+
   // If we are on the /search page, render the Szwego Search Header bar
   if (isSearchPage) {
     return (
@@ -189,8 +208,9 @@ function HeaderContent() {
               </span>
             </Link>
 
-            {/* Right: Cart, Globe Icon & Sign In Button */}
+            {/* Right: Wishlist, Cart, Globe Icon & Sign In Button */}
             <div className="flex items-center gap-3">
+              {wishlistButton}
               {cartButton}
 
               <div className="relative" ref={dropdownRef}>
@@ -416,8 +436,9 @@ function HeaderContent() {
 
         {/* Right Section */}
         <div className="flex items-center gap-3 flex-1 justify-end">
-          {/* DESKTOP: Cart, Globe and Sign In */}
+          {/* DESKTOP: Wishlist, Cart, Globe and Sign In */}
           <div className="hidden sm:flex items-center gap-3">
+            {wishlistButton}
             {cartButton}
 
             <div className="relative" ref={dropdownRef}>
@@ -562,7 +583,10 @@ function HeaderContent() {
             )}
           </div>
 
-          <div className="sm:hidden">{cartButton}</div>
+          <div className="sm:hidden flex items-center gap-2">
+            {wishlistButton}
+            {cartButton}
+          </div>
 
           {/* MOBILE: Hamburger Menu */}
           <div className="sm:hidden relative" ref={mobileMenuRef}>

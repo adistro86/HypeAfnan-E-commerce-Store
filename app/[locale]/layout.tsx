@@ -10,6 +10,7 @@ import LayoutWrapper from "../components/LayoutWrapper";
 import CartDrawer from "../components/CartDrawer";
 import { AppProvider } from "../context/AppContext";
 import { CartProvider } from "../context/CartContext";
+import { WishlistProvider } from "../context/WishlistContext";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -108,11 +109,13 @@ export default async function LocaleLayout({
         <NextIntlClientProvider locale={locale} messages={messages}>
           <AppProvider>
             <CartProvider>
-              <RouteProgressBar />
-              <LayoutWrapper>
-                {children}
-              </LayoutWrapper>
-              <CartDrawer />
+              <WishlistProvider>
+                <RouteProgressBar />
+                <LayoutWrapper>
+                  {children}
+                </LayoutWrapper>
+                <CartDrawer />
+              </WishlistProvider>
             </CartProvider>
           </AppProvider>
         </NextIntlClientProvider>

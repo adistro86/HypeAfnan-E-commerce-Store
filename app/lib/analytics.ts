@@ -7,6 +7,9 @@
 export type ConversionEvent =
   | { name: "add_to_cart"; productId: string }
   | { name: "remove_from_cart"; productId: string }
+  | { name: "add_to_wishlist"; productId: string }
+  | { name: "remove_from_wishlist"; productId: string }
+  | { name: "move_wishlist_to_cart"; productId: string }
   | { name: "negotiate_clicked"; itemCount: number }
   | { name: "negotiate_single_product"; productId: string };
 

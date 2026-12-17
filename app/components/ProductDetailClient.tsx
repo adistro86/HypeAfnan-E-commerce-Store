@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import type { Product } from "./ProductGrid";
 import { useAppContext } from "../context/AppContext";
 import { useCart } from "../context/CartContext";
+import WishlistButton from "./WishlistButton";
 import { buildSingleProductUrl } from "../lib/negotiate";
 import { trackEvent } from "../lib/analytics";
 
@@ -166,6 +167,15 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
               <ShareIcon />
               <span>{t("share")}</span>
             </button>
+
+            {product && (
+              <WishlistButton
+                product={product}
+                size={16}
+                showLabel
+                className="gap-1.5 px-3 py-1.5 border border-gray-300 rounded-full text-[12px] sm:text-[13px] text-gray-600 hover:bg-gray-50 hover:text-red-500 aria-pressed:text-red-500 transition-colors shrink-0"
+              />
+            )}
 
             <button
               type="button"
