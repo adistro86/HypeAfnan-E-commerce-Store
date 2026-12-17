@@ -135,7 +135,7 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
     <div className="min-h-screen bg-white relative flex justify-center pt-0 pb-10">
       <div className="w-full max-w-3xl mx-auto bg-white sm:rounded-2xl sm:shadow-2xl p-4 sm:p-8 animate-in zoom-in-95 duration-200">
         {/* Top row */}
-        <div className="flex items-center justify-between pb-4 mb-4 border-b border-gray-100 gap-3">
+        <div className="relative flex items-center justify-between pb-4 mb-4 border-b border-gray-100 gap-3">
           <button
             onClick={goBack}
             className="flex items-center justify-center w-8 h-8 rounded-full bg-gray-50 shadow-sm text-gray-600 hover:text-gray-900 transition-all border border-gray-200 cursor-pointer shrink-0"
@@ -144,13 +144,13 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
             <BackIcon />
           </button>
 
-          <div className="flex items-center justify-center gap-2 sm:gap-3 flex-1">
+          <div className="absolute left-1/2 -translate-x-1/2 z-10 flex items-center justify-center gap-2 sm:gap-3 whitespace-nowrap">
             <button
               onClick={handleShare}
               className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-300 rounded-full text-[12px] sm:text-[13px] text-gray-600 hover:bg-gray-50 transition-colors bg-transparent cursor-pointer shrink-0"
             >
               <ShareIcon />
-              <span>{t("share")}</span>
+              <span className="hidden sm:inline">{t("share")}</span>
             </button>
 
             {product && (
@@ -158,7 +158,7 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
                 product={product}
                 size={16}
                 showLabel
-                className="gap-1.5 px-3 py-1.5 border border-gray-300 rounded-full text-[12px] sm:text-[13px] text-gray-600 hover:bg-gray-50 hover:text-red-500 aria-pressed:text-red-500 transition-colors shrink-0"
+                className="gap-1.5 px-3 py-1.5 border border-gray-300 rounded-full text-[12px] sm:text-[13px] text-gray-600 hover:bg-gray-50 hover:text-red-500 aria-pressed:text-red-500 transition-colors shrink-0 [&>span]:hidden sm:[&>span]:inline"
               />
             )}
           </div>
@@ -166,7 +166,7 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
           {searchCode ? (
             <button
               onClick={() => copyToClipboard(searchCode, "Search code copied!")}
-              className="text-[12px] sm:text-[13px] text-gray-600 hover:text-gray-900 transition-colors bg-transparent border border-gray-300 rounded-full px-3 py-1.5 cursor-pointer truncate max-w-[140px] sm:max-w-[240px] shrink-0"
+              className="text-[12px] sm:text-[13px] text-gray-600 hover:text-gray-900 transition-colors bg-transparent border border-gray-300 rounded-full px-3 py-1.5 cursor-pointer truncate max-w-[90px] sm:max-w-[240px] shrink-0"
               title="Click to copy search code"
             >
               <span className="font-medium">{t("searchCode")}: </span>
