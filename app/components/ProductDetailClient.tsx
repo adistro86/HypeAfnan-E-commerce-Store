@@ -81,14 +81,7 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
   const [, startTransition] = useTransition();
 
   const goBack = useCallback(() => {
-    // window.history.length is 1 only when this page was opened directly
-    // in a fresh tab with no previous history at all.
-    // In all other cases (including Next.js client-side navigation) just go back.
-    if (window.history.length > 1) {
-      startTransition(() => router.back());
-    } else {
-      startTransition(() => router.push(`/${locale}`));
-    }
+    startTransition(() => router.push(`/${locale}`));
   }, [router, locale, startTransition]);
 
   const images = useMemo(() => {
@@ -133,33 +126,17 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
   return (
     <div className="min-h-screen bg-white relative flex justify-center pt-0 pb-10">
       <div className="w-full max-w-3xl mx-auto bg-white sm:rounded-2xl sm:shadow-2xl p-4 sm:p-8 animate-in zoom-in-95 duration-200">
-        {/* Seller info row */}
-        <div className="flex items-center justify-between pb-4 mb-4 border-b border-gray-100 flex-wrap gap-4">
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={goBack}
-              className="flex items-center justify-center w-8 h-8 rounded-full bg-gray-50 shadow-sm text-gray-600 hover:text-gray-900 transition-all border border-gray-200 cursor-pointer shrink-0 sm:mr-2"
-              aria-label="Go back"
-            >
-              <BackIcon />
-            </button>
-            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#38c172]/10 flex items-center justify-center overflow-hidden shrink-0">
-              <Image
-                src="/images/hypeafnancircularlogopic.png"
-                alt="HypeAfnan Logo"
-                width={28}
-                height={28}
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div>
-              <p className="text-[14px] font-semibold text-gray-900 m-0 leading-tight">HypeAfnan</p>
-              <p className="text-[11px] text-gray-400 m-0 leading-tight">{t("justNow")}</p>
-            </div>
-          </div>
+        {/* Top row */}
+        <div className="flex items-center justify-between pb-4 mb-4 border-b border-gray-100 gap-3">
+          <button
+            onClick={goBack}
+            className="flex items-center justify-center w-8 h-8 rounded-full bg-gray-50 shadow-sm text-gray-600 hover:text-gray-900 transition-all border border-gray-200 cursor-pointer shrink-0"
+            aria-label="Go back to homepage"
+          >
+            <BackIcon />
+          </button>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Share button */}
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               onClick={handleShare}
               className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-300 rounded-full text-[12px] sm:text-[13px] text-gray-600 hover:bg-gray-50 transition-colors bg-transparent cursor-pointer shrink-0"
@@ -177,28 +154,16 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
               />
             )}
 
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              disabled={!product}
-              className="flex items-center gap-1.5 px-4 py-1.5 bg-black text-white rounded-full text-[13px] font-medium hover:bg-gray-800 transition-colors shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              aria-label="Add to cart"
-            >
-              <CartIcon />
-              <span>Add to Cart</span>
-            </button>
-
-            {/* Consulting Price / WhatsApp Button */}
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackEvent({ name: "negotiate_single_product", productId: String(productId) })}
-              className="flex items-center gap-1.5 px-4 py-1.5 bg-[#25D366] text-white rounded-full text-[13px] font-medium hover:bg-[#20b858] transition-colors no-underline shadow-sm"
-            >
-              <WhatsAppIcon />
-              <span>{t("consultingPrice")}</span>
-            </a>
+            {searchCode && (
+              <button
+                onClick={() => copyToClipboard(searchCode, "Search code copied!")}
+                className="text-[12px] sm:text-[13px] text-gray-600 hover:text-gray-900 transition-colors bg-transparent border border-gray-300 rounded-full px-3 py-1.5 cursor-pointer truncate max-w-[180px] sm:max-w-[260px]"
+                title="Click to copy search code"
+              >
+                <span className="font-medium">{t("searchCode")}: </span>
+                <span className="truncate">{searchCode}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -318,14 +283,6 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
 
         {/* Details Section - matching Szwego */}
         <div className="px-4 mt-4 pb-8">
-          {/* Details link */}
-          <button className="flex items-center gap-1.5 text-[#38c172] text-[14px] bg-transparent border-none cursor-pointer p-0 mb-4">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-            </svg>
-            {t("details")}
-          </button>
 
           {/* Category breadcrumb */}
           {product?.category && (
@@ -336,22 +293,37 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
             </div>
           )}
 
-          {/* Search Code */}
-          {searchCode && (
-            <div
-              onClick={() => copyToClipboard(searchCode, "Search code copied!")}
-              className="text-[13px] text-gray-600 cursor-pointer hover:text-gray-900 transition-colors"
-              title="Click to copy search code"
-            >
-              <span className="font-medium">{t("searchCode")}: </span>
-              <span>{searchCode}</span>
-            </div>
-          )}
+
 
           {/* Title if present */}
           {title && (
             <p className="text-[15px] text-gray-800 mt-2">{title}</p>
           )}
+        </div>
+
+        {/* Bottom actions */}
+        <div className="px-4 py-6 border-t border-gray-100 flex items-center justify-center gap-3 flex-wrap">
+          <button
+            type="button"
+            onClick={handleAddToCart}
+            disabled={!product}
+            className="flex items-center gap-1.5 px-5 py-2 bg-black text-white rounded-full text-[13px] font-medium hover:bg-gray-800 transition-colors shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            aria-label="Add to cart"
+          >
+            <CartIcon />
+            <span>Add to Cart</span>
+          </button>
+
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => trackEvent({ name: "negotiate_single_product", productId: String(productId) })}
+            className="flex items-center gap-1.5 px-5 py-2 bg-[#25D366] text-white rounded-full text-[13px] font-medium hover:bg-[#20b858] transition-colors no-underline shadow-sm"
+          >
+            <WhatsAppIcon />
+            <span>{t("consultingPrice")}</span>
+          </a>
         </div>
 
         {/* Footer */}
