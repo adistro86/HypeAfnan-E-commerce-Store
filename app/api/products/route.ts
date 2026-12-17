@@ -3,10 +3,13 @@ instead of waking up a serverless function and re-querying Sanity on every singl
 */
 
 import { NextRequest, NextResponse } from "next/server";
-// NOTE: no `revalidate` segment export here — this handler reads request search
-// params, so the segment config is inert per Next 16 docs, and on Vercel it
-// appeared to trigger platform cache management that rewrote the manual
-// Cache-Control header. The headers on the response are the source of truth.
+// NOTE: no `revalidate` segment export here. This handler reads request search
+// params, so the segment config is inert per Next 16 docs (it only applies to
+// request-less handlers) — and on Vercel it appears to trigger the platform's
+// own cache management, which rewrote our manual Cache-Control to plain
+// "public" in production (verified: local Next serves the full header,
+// production served "public" only). The manual headers below are the source
+// of truth for this route's caching.
 import { getAllProducts } from "../../lib/getProducts";
 import type { Product } from "../../types/product";
 import { PROMO_CARD, isB2Product, toTimestamp, rotateForDay } from "../../lib/catalog";
