@@ -5,13 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { createClient } from "../../lib/supabase/client";
-import { useAppContext } from "../../context/AppContext";
 
 export default function SignInPage() {
   const params = useParams();
   const router = useRouter();
   const locale = (params?.locale as string) || "en";
-  const { copyToClipboard } = useAppContext();
 
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState("");
@@ -49,8 +47,8 @@ export default function SignInPage() {
         if (error) throw error;
         router.push(`/${locale}`);
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || "Authentication failed.");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Authentication failed.");
     } finally {
       setLoading(false);
     }
@@ -67,8 +65,8 @@ export default function SignInPage() {
         },
       });
       if (error) throw error;
-    } catch (err: any) {
-      setErrorMsg(err.message || "Google Sign-In failed.");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Google Sign-In failed.");
       setLoading(false);
     }
   };

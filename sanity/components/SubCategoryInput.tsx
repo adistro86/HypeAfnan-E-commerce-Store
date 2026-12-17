@@ -8,8 +8,8 @@ export function SubCategoryInput(props: StringInputProps) {
   const categoryName = useFormValue(['category']) as string
 
   // Find subcategories based on selected categoryName
-  const group = categoriesData.find((g: any) => g.groupName === categoryName)
-  const subCategories = group ? group.tags.map((t: any) => t.tagName) : []
+  const group = categoriesData.find((g) => g.groupName === categoryName)
+  const subCategories = group ? group.tags.map((t) => t.tagName) : []
 
   const handleChange = useCallback(
     (event: React.ChangeEvent<HTMLSelectElement>) => {

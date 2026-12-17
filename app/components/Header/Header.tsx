@@ -8,24 +8,23 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useState, useRef, useEffect, useTransition, useCallback, useMemo, Suspense } from "react";
 import { CategoryIcon, SearchIcon } from "../Icons";
 import CategoryModal from "../CategoryModal";
+import { useCart } from "../../context/CartContext";
 import AuthModal from "../AuthModal";
 import ProfileModal from "../ProfileModal";
 import { createClient } from "../../lib/supabase/client";
 import { useAppContext } from "../../context/AppContext";
-import { useCart } from "../../context/CartContext";
 
-const LANGUAGES = [
-  { code: "en", label: "English" },
-  { code: "zh", label: "简体中文" },
-  { code: "fr", label: "Français" },
-  { code: "it", label: "Italiano" },
-  { code: "ja", label: "日本語" },
-  { code: "es", label: "Español" },
-  { code: "de", label: "Deutsch" },
-  { code: "ar", label: "العربية" },
-  { code: "ru", label: "русский" },
-  { code: "pt", label: "português" },
-];
+// Locale codes come from the single source (i18n/routing) — adding a locale
+// now only touches routing.ts + a messages file, not this list (audit S8)
+import { routing } from "@/i18n/routing";
+const LANGUAGE_LABELS: Record<string, string> = {
+  en: "English", zh: "简体中文", fr: "Français", it: "Italiano", ja: "日本語",
+  es: "Español", de: "Deutsch", ar: "العربية", ru: "русский", pt: "português",
+};
+const LANGUAGES = routing.locales.map((code) => ({
+  code,
+  label: LANGUAGE_LABELS[code] || code,
+}));
 
 function HeaderContent() {
   const t = useTranslations("header");
@@ -51,7 +50,7 @@ function HeaderContent() {
   const [, startTransition] = useTransition();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
-  const avatarInputRef = useRef<HTMLInputElement>(null);
+  // (avatar upload input + handler removed — see cleanup note near the avatar display)
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -119,26 +118,6 @@ function HeaderContent() {
     setUser(null);
     setOpenUserMenu(false);
     showToast("Signed out successfully!");
-  };
-
-  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const avatarUrl = event.target?.result as string;
-      try {
-        await supabase.auth.updateUser({ data: { avatar_url: avatarUrl } });
-        setUser((prev) => (prev ? {
-          ...prev,
-          user_metadata: { ...prev.user_metadata, avatar_url: avatarUrl },
-        } : null));
-        showToast("Avatar updated successfully!");
-      } catch {
-        showToast("Failed to update avatar");
-      }
-    };
-    reader.readAsDataURL(file);
   };
 
   const switchLanguage = useCallback((code: string) => {
@@ -325,13 +304,10 @@ function HeaderContent() {
                               <circle cx="12" cy="13" r="4"/>
                             </svg>
                           </div>
-                          <input
-                            ref={avatarInputRef}
-                            type="file"
-                            accept="image/*"
-                            onChange={handleAvatarUpload}
-                            className="hidden"
-                          />
+                          {/* Avatar upload removed: the base64-into-user_metadata flow was
+                              doubly dead (input never triggered) and would break Supabase's
+                              ~1KB metadata limit. ProfileModal implements the correct flow
+                              (canvas-compress -> Storage -> public URL). */}
                         </div>
 
                         <div className="flex flex-col overflow-hidden">
@@ -383,7 +359,6 @@ function HeaderContent() {
         <CategoryModal
           isOpen={isCategoryOpen}
           onClose={() => setIsCategoryOpen(false)}
-          locale={locale}
           onSelectCategory={handleSelectCategory}
         />
       </header>
@@ -651,7 +626,6 @@ function HeaderContent() {
       <CategoryModal
         isOpen={isCategoryOpen}
         onClose={() => setIsCategoryOpen(false)}
-        locale={locale}
         onSelectCategory={handleSelectCategory}
       />
 

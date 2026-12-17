@@ -25,7 +25,7 @@ export default function TermsOfServicePage() {
 
         <h2 className="text-xl font-semibold text-gray-900 mt-8">3. Products or Services</h2>
         <p>
-          Certain products or services may be available exclusively online through the website. These products or services may have limited quantities and are subject to return or exchange only according to our Return Policy. We have made every effort to display as accurately as possible the colors and images of our products that appear at the store. We cannot guarantee that your computer monitor's display of any color will be accurate.
+          Certain products or services may be available exclusively online through the website. These products or services may have limited quantities and are subject to return or exchange only according to our Return Policy. We have made every effort to display as accurately as possible the colors and images of our products that appear at the store. We cannot guarantee that your computer monitor&apos;s display of any color will be accurate.
         </p>
 
         <h2 className="text-xl font-semibold text-gray-900 mt-8">4. Accuracy of Billing and Account Information</h2>

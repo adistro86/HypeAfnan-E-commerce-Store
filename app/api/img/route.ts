@@ -31,7 +31,8 @@ export async function GET(request: NextRequest) {
   ];
   try {
     const parsed = new URL(url);
-    if (!allowed.some((h) => parsed.hostname.endsWith(h))) {
+    // Exact or dot-suffix match — plain endsWith allowed evil-backblazeb2.com
+    if (!allowed.some((h) => parsed.hostname === h || parsed.hostname.endsWith("." + h))) {
       return new NextResponse("Forbidden origin", { status: 403 });
     }
   } catch {

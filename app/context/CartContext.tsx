@@ -15,7 +15,7 @@ import React, {
   useRef,
   useMemo,
 } from "react";
-import type { Product } from "../components/ProductGrid";
+import type { Product } from "../types/product";
 import type { NegotiationItem } from "../lib/negotiate";
 import { trackEvent } from "../lib/analytics";
 
@@ -52,15 +52,19 @@ const CartContext = createContext<CartContextValue>({
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartLine[]>([]);
   const [isOpen, setIsOpen] = useState(false);
+  // Hydrated flag: localStorage reads happen AFTER mount only (SSR-safe —
+  // server renders an empty cart, the client fills it post-hydration)
   const hydrated = useRef(false);
 
+  // Load once on mount
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         /* eslint-disable react-hooks/set-state-in-effect -- localStorage is
-           browser-only, so cart hydration is inherently post-mount. */
+           browser-only, so the cart hydration is inherently post-mount; the
+           same sanctioned state-restoration exception as the search page. */
         if (Array.isArray(parsed)) setItems(parsed);
         /* eslint-enable react-hooks/set-state-in-effect */
       }
@@ -70,6 +74,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     hydrated.current = true;
   }, []);
 
+  // Persist on every change (post-hydration only, so the first save isn't
+  // an empty list overwriting the real cart before it loads)
   useEffect(() => {
     if (!hydrated.current) return;
     try {

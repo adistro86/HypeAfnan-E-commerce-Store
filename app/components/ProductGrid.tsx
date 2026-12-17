@@ -5,20 +5,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { useAppContext } from "../context/AppContext";
 
-export interface Product {
-  id?: string;
-  goodsId?: string;
-  title?: string;
-  name?: string;
-  coverImage?: string;
-  imageUrl?: string;
-  images?: string[];
-  searchCode?: string;
-  goodsCode?: string;
-  category?: string;
-  createdAt?: string;
-  isPromo?: boolean;
-}
+// ONE canonical Product type for the whole app (app/types/product.ts)
+export type { Product } from "../types/product";
+import type { Product } from "../types/product";
+import { isPromoProduct } from "../lib/catalog";
 
 interface ProductGridProps {
   products: Product[];
@@ -164,7 +154,9 @@ const ProductGrid = React.memo(function ProductGrid({ products, viewMode = "grid
           }
 
           // Special first promo card — render with custom background + text overlay
-          if (productId === '_dubqfZxLSiD8-BmUmOI1zx5MzZv762JAPgNgi8A' || product.isPromo || title.includes('Please save my information')) {
+          // (isPromoProduct covers every historical identity: flag, hero card,
+          // and the two legacy scraped identities)
+          if (isPromoProduct(product)) {
             return (
               <Link
                 key={productId}

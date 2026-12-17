@@ -1,41 +1,42 @@
-// force reload 7
 import path from "path";
 import fs from "fs";
 import productDates from "../data/product_dates.json";
+import type { Product } from "../types/product";
+import { asPromoCard, LEGACY_PROMO_ID } from "./catalog";
 
 const createdAtByProduct = productDates as Record<string, string>;
 
-export type Product = {
-  id?: string;
-  goodsId?: string;
-  title?: string;
-  name?: string;
-  coverImage?: string;
-  imageUrl?: string;
-  images?: string[];
-  searchCode?: string;
-  goodsCode?: string;
-  category?: string;
-  createdAt?: string;
-  [key: string]: unknown;
-};
+export type { Product };
+// The JSON files genuinely carry arbitrary extra fields — the index signature
+// lives HERE (at the parse boundary) instead of on the canonical Product type,
+// so unknown fields surface as compile errors everywhere else.
+type RawProduct = Product & { [key: string]: unknown };
 
 // Separate cache for listing (lean index) vs detail (full data)
-let cachedIndex: Product[] | null = null;
-let cachedFull: Product[] | null = null;
+let cachedIndex: RawProduct[] | null = null;
+let cachedFull: RawProduct[] | null = null;
 let cachedIndexMtime = 0;
-let cachedFullMtime = 0; // eslint-disable-line @typescript-eslint/no-unused-vars
+let cachedFullMtime = 0;
+// id -> product lookup map, rebuilt whenever cachedFull is (audit: the old
+// linear .find() scanned 62,968 items on every product-detail request)
+let cachedFullById: Map<string, RawProduct> | null = null;
+
+function buildIdMap(products: RawProduct[]): Map<string, RawProduct> {
+  const map = new Map<string, RawProduct>();
+  for (const p of products) {
+    // First match wins — preserves the old .find() semantics for duplicates
+    for (const key of [p.goodsId, p.id, p.searchCode]) {
+      if (key && !map.has(key)) map.set(key, p);
+    }
+  }
+  return map;
+}
 
 // Helper to route Backblaze URLs through the Cloudflare Worker CDN
-function applyCdn(p: Product): Product {
-  if (p.searchCode === '183822' || p.id === '_dubqfZxLSiD8-BmUmOI1zx5MzZv762JAPgNgi8A') {
-    return {
-      ...p,
-      title: "HYPEAFNAN",
-      coverImage: "/images/Firstproductbg.jpeg",
-      images: ["/images/Firstproductbg.jpeg"],
-      isPromo: true
-    };
+// and reshape legacy promo identities into the canonical promo card.
+function applyCdn(p: RawProduct): RawProduct {
+  if (p.searchCode === '183822' || p.id === LEGACY_PROMO_ID) {
+    return { ...asPromoCard(p) } as RawProduct;
   }
 
   const workerUrl = "https://hypeafnan-cdn.afnanimran61.workers.dev";
@@ -54,7 +55,7 @@ function applyCdn(p: Product): Product {
   };
 }
 
-function applyImportDate(p: Product): Product {
+function applyImportDate<T extends Product>(p: T): T {
   const createdAt = p.createdAt || createdAtByProduct[p.goodsId || p.id || ""];
   return createdAt ? { ...p, createdAt } : p;
 }
@@ -64,7 +65,7 @@ function applyImportDate(p: Product): Product {
  * Uses products_index.json (4.5MB) — much faster cold starts than products.json (24.7MB).
  * Cache is mtime-aware: automatically reloads if the JSON file changes on disk.
  */
-export function getAllProducts(): Product[] {
+export function getAllProducts(): RawProduct[] {
   const cwd = process.cwd();
 
   // Always prefer the lean index for listing — works on Vercel and locally
@@ -80,16 +81,31 @@ export function getAllProducts(): Product[] {
   try {
     const raw = fs.readFileSync(file, "utf-8");
     const data = JSON.parse(raw);
-    const rawProducts = (data.products || []) as Product[];
+    const rawProducts = (data.products || []) as RawProduct[];
     cachedIndex = rawProducts.map((p) => applyImportDate(applyCdn(p)));
     cachedIndexMtime = mtime;
-  } catch {
-    // Fallback to full products.json if index is unreadable
-    const raw = fs.readFileSync(fallbackFile, "utf-8");
-    const data = JSON.parse(raw);
-    const rawProducts = (data.products || []) as Product[];
-    cachedIndex = rawProducts.map((p) => applyImportDate(applyCdn(p)));
-    cachedIndexMtime = mtime;
+  } catch (e) {
+    // Fallback to full products.json if index is unreadable.
+    // NOTE: this read is guarded too — an unguarded throw here 500s the
+    // homepage (there is no route-level try/catch above us).
+    console.error("products_index.json unreadable, falling back to products.json:", e);
+    try {
+      const raw = fs.readFileSync(fallbackFile, "utf-8");
+      const data = JSON.parse(raw);
+      const rawProducts = (data.products || []) as RawProduct[];
+      cachedIndex = rawProducts.map((p) => applyImportDate(applyCdn(p)));
+      // Key 0 (not the index's mtime): the full-file data must NOT be served
+      // under the index's cache key — otherwise a recovered index would look
+      // "unchanged" and the fallback data would persist. With key 0, every
+      // call retries the index until it reads successfully again.
+      cachedIndexMtime = 0;
+    } catch (fallbackError) {
+      // Both sources unreadable: fail with an empty catalog rather than crashing
+      // the request — the error boundaries show a recoverable state, not a 500.
+      console.error("Both product data files unreadable:", fallbackError);
+      cachedIndex = [];
+      cachedIndexMtime = 0;
+    }
   }
   return cachedIndex!;
 }
@@ -115,15 +131,17 @@ export function getProductById(id: string): Product | undefined {
     try {
       raw = fs.readFileSync(file, "utf-8");
       const data = JSON.parse(raw);
-      const rawProducts = (data.products || []) as Product[];
-      cachedFull = rawProducts.map(applyCdn);
+      const rawProducts = (data.products || []) as RawProduct[];
+      cachedFull = rawProducts.map((p) => applyImportDate(applyCdn(p)));
+      cachedFullById = buildIdMap(cachedFull);
       cachedFullMtime = mtime;
     } catch {
       // products_local.json may be mid-write (download script running) — fall back to stable products.json
       raw = fs.readFileSync(mainFile, "utf-8");
       const data = JSON.parse(raw);
-      const rawProducts = (data.products || []) as Product[];
-      cachedFull = rawProducts.map(applyCdn);
+      const rawProducts = (data.products || []) as RawProduct[];
+      cachedFull = rawProducts.map((p) => applyImportDate(applyCdn(p)));
+      cachedFullById = buildIdMap(cachedFull);
       cachedFullMtime = mtime;
     }
   }
@@ -139,7 +157,5 @@ export function getProductById(id: string): Product | undefined {
     };
   }
 
-  return cachedFull.find(
-    (p) => p.goodsId === id || p.id === id || p.searchCode === id
-  );
+  return cachedFullById?.get(id);
 }

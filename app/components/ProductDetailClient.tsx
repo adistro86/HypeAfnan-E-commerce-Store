@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useTransition, useMemo } from "react";
-import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import type { Product } from "./ProductGrid";
@@ -110,7 +109,6 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
 
   // Use object-contain for products that need full image visibility (payments, non-cropped shots)
   const isPayment = (productId as string).startsWith("payment_");
-  const imgFit = isPayment ? "object-contain" : "object-cover";
 
   const whatsappUrl = useMemo(
     () => buildSingleProductUrl(title, searchCode, String(productId)),
@@ -173,11 +171,11 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
               type="button"
               onClick={handleAddToCart}
               disabled={!product}
-              className="flex items-center gap-1.5 px-3 py-1.5 border border-[#38c172] text-[#38c172] rounded-full text-[12px] sm:text-[13px] font-medium hover:bg-[#38c172]/10 transition-colors bg-transparent cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+              className="flex items-center gap-1.5 px-4 py-1.5 bg-black text-white rounded-full text-[13px] font-medium hover:bg-gray-800 transition-colors shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               aria-label="Add to cart"
             >
               <CartIcon />
-              <span className="hidden sm:inline">Add to Cart</span>
+              <span>Add to Cart</span>
             </button>
 
             {/* Consulting Price / WhatsApp Button */}

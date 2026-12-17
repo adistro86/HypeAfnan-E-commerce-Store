@@ -10,7 +10,7 @@ export default function PrivacyPolicyPage() {
         </p>
 
         <p>
-          At HypeAfnan, we take your privacy seriously. This Privacy Policy describes how your personal information is collected, used, and shared when you visit or make a purchase from our website (the "Site").
+          At HypeAfnan, we take your privacy seriously. This Privacy Policy describes how your personal information is collected, used, and shared when you visit or make a purchase from our website (the &quot;Site&quot;).
         </p>
 
         <h2 className="text-xl font-semibold text-gray-900 mt-8">1. Personal Information We Collect</h2>
@@ -18,7 +18,7 @@ export default function PrivacyPolicyPage() {
           When you visit the Site, we automatically collect certain information about your device, including information about your web browser, IP address, time zone, and some of the cookies that are installed on your device. Additionally, as you browse the Site, we collect information about the individual web pages or products that you view, what websites or search terms referred you to the Site, and information about how you interact with the Site.
         </p>
         <p>
-          Additionally, when you make a purchase or attempt to make a purchase through the Site, we collect certain information from you, including your name, billing address, shipping address, payment information, email address, and phone number. We refer to this information as "Order Information."
+          Additionally, when you make a purchase or attempt to make a purchase through the Site, we collect certain information from you, including your name, billing address, shipping address, payment information, email address, and phone number. We refer to this information as &quot;Order Information.&quot;
         </p>
 
         <h2 className="text-xl font-semibold text-gray-900 mt-8">2. How We Use Your Personal Information</h2>
