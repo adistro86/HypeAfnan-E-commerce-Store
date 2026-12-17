@@ -4,7 +4,7 @@ const path = require('path');
 const translations = {
   ar: { share: "مشاركة", consultingPrice: "سعر الاستشارة", justNow: "الآن", details: "التفاصيل", searchCode: "كود البحث" },
   de: { share: "Teilen", consultingPrice: "Beratungspreis", justNow: "Gerade eben", details: "Details", searchCode: "Suchcode" },
-  en: { share: "Share", consultingPrice: "Consulting price", justNow: "Just now", details: "Details", searchCode: "Search Code" },
+  en: { share: "Share", consultingPrice: "Ask price", justNow: "Just now", details: "Details", searchCode: "Search Code" },
   es: { share: "Compartir", consultingPrice: "Precio de consulta", justNow: "Hace un momento", details: "Detalles", searchCode: "Código de búsqueda" },
   fr: { share: "Partager", consultingPrice: "Prix de consultation", justNow: "À l'instant", details: "Détails", searchCode: "Code de recherche" },
   it: { share: "Condividi", consultingPrice: "Prezzo di consulenza", justNow: "Proprio ora", details: "Dettagli", searchCode: "Codice di ricerca" },
