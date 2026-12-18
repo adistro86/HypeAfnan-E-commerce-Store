@@ -14,6 +14,7 @@ import AuthModal from "../AuthModal";
 import ProfileModal from "../ProfileModal";
 import { createClient } from "../../lib/supabase/client";
 import { useAppContext } from "../../context/AppContext";
+import type { Product } from "../../types/product";
 
 // Locale codes come from the single source (i18n/routing) — adding a locale
 // now only touches routing.ts + a messages file, not this list (audit S8)
@@ -49,12 +50,20 @@ function HeaderContent() {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || searchParams.get("search") || "");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchResults, setSearchResults] = useState<Product[]>([]);
+  const [searchTotal, setSearchTotal] = useState(0);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [, startTransition] = useTransition();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   // (avatar upload input + handler removed — see cleanup note near the avatar display)
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+  const searchAbortRef = useRef<AbortController | null>(null);
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     // Initial session check
@@ -110,9 +119,19 @@ function HeaderContent() {
       if (mobileMenuRef.current && !mobileMenuRef.current.contains(target)) {
         setIsMobileMenuOpen(false);
       }
+      if (searchBoxRef.current && !searchBoxRef.current.contains(target)) {
+        setSearchOpen(false);
+      }
     }
     document.addEventListener("mousedown", handleOutside);
     return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      searchAbortRef.current?.abort();
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    };
   }, []);
 
   const handleSignOut = async () => {
@@ -131,12 +150,115 @@ function HeaderContent() {
     window.location.href = newUrl;
   }, [pathname, locale, searchParams]);
 
+  const fetchSearchResults = useCallback(async (query: string) => {
+    searchAbortRef.current?.abort();
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
+    setSearchLoading(true);
+    setSearchOpen(true);
+    try {
+      const res = await fetch(`/api/products?search=${encodeURIComponent(query)}&limit=6`, {
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      const data = await res.json();
+      if (controller.signal.aborted) return;
+      setSearchResults(Array.isArray(data.products) ? data.products : []);
+      setSearchTotal(typeof data.total === "number" ? data.total : 0);
+    } catch (e) {
+      if (e instanceof Error && e.name === "AbortError") return;
+      setSearchResults([]);
+      setSearchTotal(0);
+    } finally {
+      if (searchAbortRef.current === controller) {
+        setSearchLoading(false);
+        searchAbortRef.current = null;
+      }
+    }
+  }, []);
+
+  const handleSearchChange = useCallback((value: string) => {
+    setSearchQuery(value);
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    const query = value.trim();
+    if (!query) {
+      searchAbortRef.current?.abort();
+      setSearchResults([]);
+      setSearchTotal(0);
+      setSearchOpen(false);
+      setSearchLoading(false);
+      return;
+    }
+    searchDebounceRef.current = setTimeout(() => fetchSearchResults(query), 250);
+  }, [fetchSearchResults]);
+
   const handleSearchSubmit = useCallback((e: React.FormEvent) => {
     e.preventDefault();
     const query = searchQuery.trim();
     if (!query) return;
-    startTransition(() => router.push(`/${locale}/search?q=${encodeURIComponent(query)}`));
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    fetchSearchResults(query);
+  }, [searchQuery, fetchSearchResults]);
+
+  const handleViewAllResults = useCallback(() => {
+    const query = searchQuery.trim();
+    setSearchOpen(false);
+    setMobileSearchOpen(false);
+    const href = query ? `/${locale}/search?q=${encodeURIComponent(query)}` : `/${locale}/search`;
+    startTransition(() => router.push(href));
   }, [searchQuery, locale, router, startTransition]);
+
+  const searchResultHref = useCallback((product: Product) => {
+    const id = product.id?.startsWith("yupoo_") && product.searchCode
+      ? product.searchCode
+      : product.goodsId || product.id || product.searchCode || product.goodsCode || "";
+    return id ? `/${locale}/product/${encodeURIComponent(id)}` : `#`;
+  }, [locale]);
+
+  const renderSearchDropdown = () => (
+    <div className="absolute left-0 right-0 top-full z-50 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-[#e5e7eb] bg-white shadow-xl">
+      {searchLoading && searchResults.length === 0 ? (
+        <div className="px-4 py-6 text-center text-[13px] text-gray-500">Searching...</div>
+      ) : searchResults.length === 0 ? (
+        <div className="px-4 py-6 text-center text-[13px] text-gray-500">No products found</div>
+      ) : (
+        <div className="py-1">
+          {searchResults.map((product, idx) => {
+            const cover = product.coverImage || product.imageUrl || product.images?.[0] || "";
+            const code = product.searchCode || product.goodsCode || product.goodsId || product.id || "";
+            return (
+              <Link
+                key={code || product.goodsId || product.id || idx}
+                href={searchResultHref(product)}
+                onClick={() => setSearchOpen(false)}
+                className="flex items-center gap-3 px-3 py-2.5 hover:bg-gray-50 transition-colors no-underline"
+              >
+                <div className="w-10 h-10 shrink-0 overflow-hidden rounded-md bg-gray-100 flex items-center justify-center">
+                  {cover ? (
+                    <Image src={cover} alt="" width={40} height={40} unoptimized className="w-full h-full object-cover" />
+                  ) : (
+                    <SearchIcon />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 truncate text-[13px] font-medium text-gray-800">{product.title || product.name || code || "Product"}</p>
+                  {code && <p className="m-0 truncate text-[12px] text-gray-400">{code}</p>}
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={handleViewAllResults}
+        className="w-full cursor-pointer border-t border-gray-100 bg-white px-4 py-3 text-center text-[13px] font-semibold text-[#38c172] hover:bg-gray-50"
+      >
+        View all results{searchTotal > 0 ? ` (${searchTotal})` : ""}
+      </button>
+    </div>
+  );
 
   const cartButton = (
     <button
@@ -359,18 +481,19 @@ function HeaderContent() {
 
           {/* Full-width Search Input */}
           <form onSubmit={handleSearchSubmit} className="w-full">
-            <div className="relative flex items-center w-full">
+            <div ref={searchBoxRef} className="relative flex items-center w-full">
               <input
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder="What are you looking for?"
                 className="w-full pl-11 pr-4 py-3 bg-white border border-[#d1d5db] rounded-lg text-[15px] text-gray-800 placeholder-gray-400 outline-none focus:border-[#9ca3af] transition-all shadow-sm"
               />
               <div className="absolute left-3.5 text-gray-400">
                 <SearchIcon />
               </div>
+              {searchOpen && (searchQuery.trim() || searchLoading) && renderSearchDropdown()}
             </div>
           </form>
         </div>
@@ -403,27 +526,29 @@ function HeaderContent() {
             </span>
           </button>
 
-          <Link
-            href={`/${locale}/search`}
-            className="sm:hidden flex items-center gap-2.5 bg-transparent border-none cursor-pointer py-1.5 px-2 text-[#2d3748] text-[15px] font-normal leading-none whitespace-nowrap transition-opacity duration-150 ease-in hover:opacity-70 touch-manipulation min-w-11 min-h-11 justify-center no-underline"
+          <button
+            type="button"
+            onClick={() => setMobileSearchOpen((v) => !v)}
+            className="sm:hidden flex items-center gap-2.5 bg-transparent border-none cursor-pointer py-1.5 px-2 text-[#2d3748] text-[15px] font-normal leading-none whitespace-nowrap transition-opacity duration-150 ease-in hover:opacity-70 touch-manipulation min-w-11 min-h-11 justify-center"
             id="search-btn-mobile"
             aria-label={t("search")}
           >
             <SearchIcon />
-          </Link>
+          </button>
 
           <form onSubmit={handleSearchSubmit} className="hidden sm:flex items-center w-full max-w-80">
-            <div className="relative flex items-center w-full">
+            <div ref={searchBoxRef} className="relative flex items-center w-full">
               <div className="absolute left-3 text-gray-400 pointer-events-none">
                 <SearchIcon />
               </div>
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder="What are you looking for?"
                 className="w-full pl-10 pr-4 py-2.5 bg-[#f8f8f8] border border-[#e5e7eb] rounded-md text-[14px] text-gray-800 placeholder-gray-500 outline-none focus:border-[#9ca3af] focus:bg-white transition-all"
               />
+              {searchOpen && (searchQuery.trim() || searchLoading) && renderSearchDropdown()}
             </div>
           </form>
         </div>
@@ -658,6 +783,27 @@ function HeaderContent() {
           </div>
         </div>
       </nav>
+
+      {mobileSearchOpen && (
+        <div className="sm:hidden px-4 pb-3">
+          <form onSubmit={handleSearchSubmit} className="w-full">
+            <div ref={searchBoxRef} className="relative flex items-center w-full">
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                placeholder="What are you looking for?"
+                className="w-full pl-11 pr-4 py-2.5 bg-white border border-[#d1d5db] rounded-lg text-[14px] text-gray-800 placeholder-gray-400 outline-none focus:border-[#9ca3af] transition-all shadow-sm"
+              />
+              <div className="absolute left-3.5 text-gray-400">
+                <SearchIcon />
+              </div>
+              {searchOpen && (searchQuery.trim() || searchLoading) && renderSearchDropdown()}
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Category Modal Drawer */}
       <CategoryModal
